@@ -1,0 +1,189 @@
+"""Uploads and extraction with a fake LLM: success, LLM down, bad answers, company suggestion, duplicates."""
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import sessionmaker
+
+from app.db import get_db
+from app.main import app
+from app.models import Company, Contact
+from app.services import contacts as csvc
+from app.services import extraction
+from app.services import uploads as svc
+from app.services.extraction import Person
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+
+
+@pytest.fixture(autouse=True)
+def tmp_uploads(tmp_path, monkeypatch):
+    monkeypatch.setattr(svc, "UPLOAD_DIR", tmp_path)
+
+
+def fake_llm(monkeypatch, *answers):
+    """Each call to extract() returns/raises the next answer."""
+    calls = []
+
+    def extract(image):
+        answer = answers[len(calls)]
+        calls.append(image)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(extraction, "extract", extract)
+    return calls
+
+
+def count(db, model):
+    return db.scalar(select(func.count()).select_from(model))
+
+
+def test_image_ext():
+    assert svc.image_ext(PNG) == "png"
+    assert svc.image_ext(b"\xff\xd8\xff\xe0rest") == "jpg"
+    assert svc.image_ext(b"RIFF\x00\x00\x00\x00WEBPVP8 ") == "webp"
+    assert svc.image_ext(b"<svg>") is None
+
+
+def test_parse():
+    people, unclear = extraction.parse(
+        '{"people":[{"name":" Priya ","designation":"TA Lead","company":"Infosys"},'
+        '{"name":"","designation":"x","company":"y"}],"unclear":true}')
+    assert people == [Person("Priya", "TA Lead", "Infosys")] and unclear
+    for bad in ["not json", '{"unclear":false}', '{"people":"x","unclear":false}']:
+        with pytest.raises(extraction.BadOutput):
+            extraction.parse(bad)
+
+
+def test_success_creates_new_contacts(db, hod, monkeypatch):
+    fake_llm(monkeypatch, ([Person("Priya", "TA Lead", "Infosys"), Person("Ravi", "HR", "TCS")], True))
+    upload = svc.save_upload(db, hod, PNG)
+    assert svc.process(db, upload)
+    assert (upload.extraction_status, upload.unclear) == ("done", True)
+    assert [(c.name, c.company.name, c.status) for c in upload.contacts] == \
+        [("Priya", "Infosys", "New"), ("Ravi", "TCS", "New")]
+    assert upload.contacts[0].history[0].changed_by == hod.id
+    assert upload.contacts[0].uploaded_by == ["HoD"]
+
+
+def test_llm_down_keeps_pending_and_stops_queue(db, hod, monkeypatch):
+    calls = fake_llm(monkeypatch, extraction.LLMUnavailable("refused"))
+    a, b = svc.save_upload(db, hod, PNG), svc.save_upload(db, hod, PNG)
+    svc.run_pending(sessionmaker(db.get_bind()))
+    db.expire_all()
+    assert len(calls) == 1  # didn't hammer the LLM for the second one
+    assert a.extraction_status == b.extraction_status == "pending"
+    assert "offline" in a.error and a.attempts == 0
+
+    fake_llm(monkeypatch, ([Person("Priya", "", "Infosys")], False), ([], False))
+    svc.run_pending(sessionmaker(db.get_bind()))  # LLM back: both get read
+    db.expire_all()
+    assert (a.extraction_status, b.extraction_status) == ("done", "failed")
+    assert b.error == "No people found in this screenshot"
+
+
+def test_bad_answers_fail_after_three(db, hod, monkeypatch):
+    fake_llm(monkeypatch, *[extraction.BadOutput("garbage")] * 3)
+    upload = svc.save_upload(db, hod, PNG)
+    for expected in ["pending", "pending", "failed"]:
+        svc.process(db, upload)
+        assert upload.extraction_status == expected
+    assert count(db, Contact) == 0
+
+
+def test_close_company_name_is_suggested(db, officer, hod, monkeypatch):
+    infosys = csvc.create_contact(db, officer, "Someone", "Infosys").company
+    fake_llm(monkeypatch, ([Person("Priya", "", "Infosys Ltd"), Person("Ravi", "", "infosys")], False))
+    upload = svc.save_upload(db, hod, PNG)
+    svc.process(db, upload)
+    priya, ravi = upload.contacts
+    assert ravi.company_id == infosys.id and ravi.suggested_company_id is None  # exact match: no question
+    assert priya.company.name == "Infosys Ltd" and priya.suggested_company_id == infosys.id
+
+    csvc.resolve_company_suggestion(db, priya, True)
+    assert priya.company_id == infosys.id and priya.suggested_company_id is None
+    assert db.scalar(select(Company).where(Company.name == "Infosys Ltd")) is None  # empty company removed
+
+
+def test_company_suggestion_rejected_keeps_company(db, officer, hod, monkeypatch):
+    csvc.create_contact(db, officer, "Someone", "Infosys")
+    fake_llm(monkeypatch, ([Person("Priya", "", "Infosys Ltd")], False))
+    upload = svc.save_upload(db, hod, PNG)
+    svc.process(db, upload)
+    priya = upload.contacts[0]
+    csvc.resolve_company_suggestion(db, priya, False)
+    assert priya.company.name == "Infosys Ltd" and priya.suggested_company_id is None
+
+
+def test_unrelated_company_not_suggested(db, officer):
+    csvc.create_contact(db, officer, "A", "Infosys")
+    assert csvc.similar_company(db, "Infosys BPM") is None
+    assert csvc.similar_company(db, "Wipro") is None
+    assert csvc.similar_company(db, "Infosys Private Limited").name == "Infosys"
+
+
+def test_duplicate_flag_and_merge(db, officer, hod, monkeypatch):
+    first = csvc.create_contact(db, officer, "Priya Sharma", "Infosys")
+    csvc.change_status(db, first, "Messaged", officer)
+    fake_llm(monkeypatch, ([Person("priya sharma", "TA Lead", "Infosys")], False))
+    upload = svc.save_upload(db, hod, PNG)
+    svc.process(db, upload)
+    dup = upload.contacts[0]
+    assert dup.duplicate_of_id == first.id
+    csvc.add_interaction(db, dup, officer, "sent", "hello")
+
+    kept = csvc.resolve_duplicate(db, dup, True)
+    assert kept.id == first.id and kept.status == "Messaged"
+    assert count(db, Contact) == 1
+    assert [u.id for u in kept.uploads] == [upload.id] and kept.uploaded_by == ["HoD"]
+    assert [i.text for i in kept.interactions] == ["hello"]
+
+
+def test_merge_records_also_uploaded_by(db, officer, hod, monkeypatch):
+    fake_llm(monkeypatch, ([Person("Priya", "", "Infosys")], False), ([Person("Priya", "", "Infosys")], False))
+    u1 = svc.save_upload(db, hod, PNG)
+    svc.process(db, u1)
+    u2 = svc.save_upload(db, officer, PNG)
+    svc.process(db, u2)
+    kept = csvc.resolve_duplicate(db, u2.contacts[0], True)
+    assert kept.uploaded_by == ["HoD", "Officer"]
+
+
+def test_not_a_duplicate_clears_flag(db, officer, hod, monkeypatch):
+    csvc.create_contact(db, officer, "Priya", "Infosys")
+    fake_llm(monkeypatch, ([Person("Priya", "", "Infosys")], False))
+    upload = svc.save_upload(db, hod, PNG)
+    svc.process(db, upload)
+    c = csvc.resolve_duplicate(db, upload.contacts[0], False)
+    assert c.duplicate_of_id is None and count(db, Contact) == 2
+
+
+def test_api_upload_roles_and_manual_entry(db, officer, hod, monkeypatch):
+    fake_llm(monkeypatch, extraction.LLMUnavailable("down"))
+    monkeypatch.setattr(svc, "run_pending", lambda: None)  # LLM is "down": nothing gets read
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+    login = lambda u: client.post("/api/auth/login", json={"username": u, "password": "password1"})
+    try:
+        login("hod")
+        r = client.post("/api/uploads", files=[("files", ("a.png", PNG, "image/png")), ("files", ("b.png", PNG, "image/png"))])
+        assert r.status_code == 200 and [u["extraction_status"] for u in r.json()] == ["pending", "pending"]
+        uid = r.json()[0]["id"]
+        bad = client.post("/api/uploads", files=[("files", ("x.png", b"<script>", "image/png"))])
+        assert bad.status_code == 400
+        assert client.get(f"/api/uploads/{uid}/file").content == PNG
+        assert client.post(f"/api/uploads/{uid}/contacts", json={"name": "X", "company": "Y"}).status_code == 403
+
+        login("officer")
+        own = svc.save_upload(db, officer, PNG)
+        r = client.post(f"/api/uploads/{uid}/contacts", json={"name": "Priya", "company": "Infosys", "designation": "HR"})
+        assert r.status_code == 200 and r.json()["uploaded_by"] == ["HoD"]
+
+        login("hod")
+        mine = client.get("/api/uploads").json()
+        assert {u["id"] for u in mine} == {uid, uid + 1}  # not the officer's upload
+        first = next(u for u in mine if u["id"] == uid)
+        assert first["extraction_status"] == "done" and first["contacts"][0]["name"] == "Priya"
+        assert client.get(f"/api/uploads/{own.id}/file").status_code == 404
+    finally:
+        app.dependency_overrides.clear()

@@ -1,0 +1,73 @@
+# CLAUDE.md — Placement Outreach Tracker
+
+Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one phase at a time and stop for review at the end of each phase.
+
+## Most important rule
+
+**Simplicity first.** The users are a placement officer and a HoD, not engineers. Fewer screens, fewer fields, plain labels. Do not add features, settings or statuses that aren't in SPEC.md. If something is unclear, ask instead of inventing.
+
+## Hard constraints
+
+- **Never automate LinkedIn.** No scraping, no login, no requests to linkedin.com from the server. The only LinkedIn-related code is building a search URL and normalising a pasted profile URL.
+- **No AI message drafting.** The LLM is used only to read screenshots.
+- **Free and self-hosted only.** No paid APIs or SaaS. Telegram Bot API is the only external service.
+- **The app must work when the LLM is down.** Extraction failures never block uploads or manual entry.
+- No inbound internet exposure. The Telegram bot uses long polling.
+
+## Stack
+
+- **Backend:** Python 3.11+, FastAPI, SQLAlchemy 2.x, Alembic, Pydantic v2
+- **Database:** PostgreSQL 16
+- **Frontend:** React + Vite + TypeScript, Tailwind CSS. Responsive (works in a phone browser).
+- **Bot:** python-telegram-bot (v21+), long polling, runs as its own process and talks to the backend through the same service layer / API.
+- **Scheduler:** APScheduler inside the backend (reminders, daily 9:30 IST message, auto-close, stale filter, extraction retries).
+- **LLM:** Ollama HTTP API (`/api/chat` with images). Configured by env: `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `qwen2.5vl:7b`), `OLLAMA_TIMEOUT`.
+- **Auth:** username + password (bcrypt), JWT in httpOnly cookie. Roles: `admin`, `officer`, `uploader`.
+- **Packaging:** Docker Compose (postgres, backend, bot, frontend served by nginx). Screenshots in a mounted volume.
+
+## Conventions
+
+- All business logic in a service layer (`backend/app/services/`). API routes and the bot are thin wrappers over it, so web and bot behave identically.
+- Every status change goes through one function that writes `status_history` and recalculates the next reminder.
+- Timezone: store UTC, display and schedule in `Asia/Kolkata`.
+- Config via `.env`; provide `.env.example`. Never commit secrets.
+- Role checks on every endpoint. Uploaders can only see their own uploads and the contacts created from them.
+- Tests: pytest for services (status transitions, reminder rules, dedupe, URL normalisation). Keep the reminder logic well tested — it's the trickiest part.
+- Plain-English labels in the UI exactly matching the status names in SPEC.md.
+
+## Suggested layout
+
+```
+backend/
+  app/
+    api/          # FastAPI routers
+    models/       # SQLAlchemy models
+    schemas/      # Pydantic
+    services/     # business logic (contacts, companies, reminders, extraction, users)
+    scheduler.py
+    main.py
+  alembic/
+  tests/
+bot/
+  bot.py
+frontend/
+  src/
+docker-compose.yml
+.env.example
+README.md
+```
+
+## Data model (starting point — adjust only if needed)
+
+- `users`: id, name, username, password_hash, role, telegram_chat_id (nullable), is_active
+- `telegram_invites`: code, user_id, used_at
+- `companies`: id, name, normalised_name
+- `uploads`: id, uploaded_by, file_path, source (web/telegram), extraction_status (pending/done/failed), created_at
+- `contacts`: id, upload_id, company_id, name, designation, profile_url (unique, nullable until found), status, closed_outcome, offline_note, follow_up_on (manual date), next_reminder_at, nudge_count, created_at, updated_at
+- `contact_uploaders`: contact_id, user_id (for "also uploaded by")
+- `interactions`: id, contact_id, direction (sent/received), text, occurred_at, logged_by
+- `status_history`: id, contact_id, from_status, to_status, changed_by, changed_at
+
+## Definition of done for each phase
+
+Runs with `docker compose up`, tests pass, README updated with how to run and anything that changed.

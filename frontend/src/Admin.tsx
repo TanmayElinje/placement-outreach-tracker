@@ -1,0 +1,87 @@
+import { useEffect, useState } from "react";
+import { api, type Role, type User } from "./api";
+
+const ROLES: [Role, string][] = [["officer", "Officer"], ["uploader", "Uploader"], ["admin", "Admin"]];
+
+export function Admin() {
+  const [users, setUsers] = useState<User[]>([]);
+  const [invite, setInvite] = useState<{ name: string; code: string; link: string | null } | null>(null);
+  const [error, setError] = useState("");
+  const load = () => api<User[]>("/users").then(setUsers);
+  useEffect(() => { load(); }, []);
+
+  const call = async (fn: () => Promise<unknown>) => {
+    setError("");
+    try { await fn(); await load(); return true; } catch (e: any) { setError(e.message); return false; }
+  };
+  const patch = (u: User, body: object) => call(() => api(`/users/${u.id}`, "PATCH", body));
+  const resetPassword = (u: User) => {
+    const password = prompt(`New password for ${u.name} (at least 8 characters)`);
+    if (password) patch(u, { password });
+  };
+
+  const makeInvite = (u: User) => call(async () => {
+    const r = await api<{ code: string; link: string | null }>(`/users/${u.id}/telegram-invite`, "POST");
+    setInvite({ name: u.name, ...r });
+  });
+  const unlink = (u: User) => confirm(`Unlink ${u.name}'s Telegram?`) && call(() => api(`/users/${u.id}/telegram-unlink`, "POST"));
+
+  const [form, setForm] = useState({ name: "", username: "", password: "", role: "officer" as Role });
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (await call(() => api("/users", "POST", form))) setForm({ name: "", username: "", password: "", role: "officer" });
+  };
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold">Users</h1>
+      {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+      {invite && (
+        <div className="card space-y-1 text-sm">
+          <p>Telegram invite for <b>{invite.name}</b> (single use, valid 7 days):</p>
+          {invite.link
+            ? <p>Send them this link: <a className="link break-all" href={invite.link} target="_blank" rel="noreferrer">{invite.link}</a></p>
+            : null}
+          <p>Or they open the bot and send: <code className="rounded bg-gray-100 px-1.5 py-0.5 text-base">/start {invite.code}</code></p>
+          <button className="btn-light" onClick={() => setInvite(null)}>Done</button>
+        </div>
+      )}
+      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 text-left text-gray-600">
+            <tr><th className="p-2">Name</th><th className="p-2">Username</th><th className="p-2">Role</th><th className="p-2">Active</th><th className="p-2">Telegram</th><th /></tr>
+          </thead>
+          <tbody>
+            {users.map(u => (
+              <tr key={u.id} className="border-t border-gray-100">
+                <td className="p-2">{u.name}</td>
+                <td className="p-2">{u.username}</td>
+                <td className="p-2">
+                  <select className="input w-auto" value={u.role} onChange={e => patch(u, { role: e.target.value })}>
+                    {ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </td>
+                <td className="p-2"><input type="checkbox" checked={u.is_active} onChange={e => patch(u, { is_active: e.target.checked })} /></td>
+                <td className="whitespace-nowrap p-2">
+                  {u.telegram_linked
+                    ? <>Linked <button className="btn-light ml-1" onClick={() => unlink(u)}>Unlink</button></>
+                    : <button className="btn-light" onClick={() => makeInvite(u)}>Invite code</button>}
+                </td>
+                <td className="p-2"><button className="btn-light" onClick={() => resetPassword(u)}>Reset password</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <form onSubmit={add} className="card grid gap-3 sm:grid-cols-5">
+        <input className="input" placeholder="Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
+        <input className="input" placeholder="Username" value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} required />
+        <input className="input" type="password" placeholder="Password (8+ chars)" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} required minLength={8} />
+        <select className="input" value={form.role} onChange={e => setForm({ ...form, role: e.target.value as Role })}>
+          {ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <button className="btn">Add user</button>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,47 @@
+"""Dashboard numbers (SPEC §10.1 #8). Activity counts come from status history, so a month shows
+what happened in that month; the status breakdown is always "right now"."""
+from datetime import date, datetime, timezone
+
+from sqlalchemy import distinct, func, select
+from sqlalchemy.orm import Session
+
+from ..models import OUTCOMES, STATUSES, Contact, StatusHistory
+from .contacts import IST, ServiceError
+
+CONTACTED = ("Request sent", "Messaged")  # the officer reached out
+
+
+def _month_range(month: str) -> tuple[datetime, datetime]:
+    """'2026-11' -> start/end of that month in IST."""
+    try:
+        start = date.fromisoformat(month + "-01")
+    except ValueError:
+        raise ServiceError("Month must look like 2026-11")
+    end = date(start.year + start.month // 12, start.month % 12 + 1, 1)
+    return tuple(datetime.combine(d, datetime.min.time(), IST).astimezone(timezone.utc) for d in (start, end))
+
+
+def dashboard(db: Session, month: str | None = None) -> dict:
+    in_period = []
+    closed_period = []
+    if month:
+        start, end = _month_range(month)
+        in_period = [StatusHistory.changed_at >= start, StatusHistory.changed_at < end]
+        closed_period = [Contact.status_changed_at >= start, Contact.status_changed_at < end]
+
+    def reached(*statuses: str) -> int:
+        return db.scalar(select(func.count(distinct(StatusHistory.contact_id)))
+                         .where(StatusHistory.to_status.in_(statuses), *in_period))
+
+    closed = dict(db.execute(select(Contact.closed_outcome, func.count()).where(Contact.status == "Closed", *closed_period)
+                             .group_by(Contact.closed_outcome)).all())
+    by_status = dict(db.execute(select(Contact.status, func.count()).group_by(Contact.status)).all())
+    return {
+        "month": month,
+        "contacted": reached(*CONTACTED),
+        "replied": reached("Replied"),
+        "moved_offline": reached("Moved offline"),
+        "closed_by_outcome": {o: closed.get(o, 0) for o in OUTCOMES},
+        "by_status": {s: by_status.get(s, 0) for s in STATUSES},
+        "pending_requests": by_status.get("Request sent", 0),
+    }

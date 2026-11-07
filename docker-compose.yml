@@ -1,0 +1,57 @@
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://tracker:${POSTGRES_PASSWORD}@db:5432/tracker
+  UPLOAD_DIR: /data/screenshots
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:?set OLLAMA_BASE_URL in .env}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5vl:7b}
+  OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-120}
+  TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: tracker
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -U tracker
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      <<: *app-env
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      ADMIN_NAME: ${ADMIN_NAME:-Admin}
+    volumes: [screenshots:/data/screenshots]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Telegram bot: same code and database as the backend, long polling (outbound HTTPS to api.telegram.org only).
+  # Exits quietly if TELEGRAM_BOT_TOKEN is empty.
+  bot:
+    build: ./backend
+    command: ["python", "bot.py"]
+    environment:
+      <<: *app-env
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    volumes: [screenshots:/data/screenshots]
+    depends_on:
+      backend: { condition: service_started }  # backend runs the migrations
+    restart: on-failure
+
+  frontend:
+    build: ./frontend
+    ports: ["${WEB_PORT:-8080}:80"]
+    depends_on: [backend]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  screenshots:

@@ -1,0 +1,138 @@
+"""Screenshots: save, read with the LLM (with retries), turn people into New contacts."""
+import logging
+import os
+import threading
+from pathlib import Path
+from uuid import uuid4
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..db import SessionLocal
+from ..models import Contact, ContactUpload, Upload, User
+from . import extraction
+from .contacts import ServiceError, add_contact, find_company, find_same_person, similar_company
+
+log = logging.getLogger(__name__)
+
+UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "screenshots"))
+MAX_BYTES = 10 * 1024 * 1024
+MAX_BAD_ANSWERS = 3  # then give up and leave it to the officer
+
+# Magic bytes -> extension. We decide the type ourselves; the browser's claim isn't trusted.
+_SIGNATURES = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg"}
+
+
+def image_ext(data: bytes) -> str | None:
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return next((ext for sig, ext in _SIGNATURES.items() if data.startswith(sig)), None)
+
+
+def save_upload(db: Session, user: User, data: bytes, source: str = "web") -> Upload:
+    ext = image_ext(data)
+    if not ext:
+        raise ServiceError("Only PNG, JPEG or WebP screenshots can be uploaded")
+    if len(data) > MAX_BYTES:
+        raise ServiceError("Screenshot is too large (max 10 MB)")
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid4().hex}.{ext}"
+    (UPLOAD_DIR / name).write_bytes(data)
+    upload = Upload(uploaded_by=user.id, file_path=name, source=source)
+    db.add(upload)
+    db.commit()
+    return upload
+
+
+def file_path(upload: Upload) -> Path:
+    return UPLOAD_DIR / upload.file_path
+
+
+def add_person(db: Session, upload: Upload, name: str, designation: str, company: str) -> Contact:
+    """One person from a screenshot -> New contact, flagged for a close company name or a likely duplicate.
+    Doesn't commit."""
+    company = company.strip()[:300] or "Unknown"
+    suggestion = None if find_company(db, company) else similar_company(db, company)
+    contact = add_contact(db, upload.uploader, name[:200], company, designation[:300])
+    contact.suggested_company_id = suggestion.id if suggestion else None
+    db.add(ContactUpload(contact_id=contact.id, upload_id=upload.id))
+    db.flush()
+    same = find_same_person(db, contact)
+    contact.duplicate_of_id = same.id if same else None
+    return contact
+
+
+def add_person_by_hand(db: Session, upload: Upload, name: str, designation: str, company: str) -> Contact:
+    """Officer types in someone from the screenshot. Stops automatic reading of this upload."""
+    contact = add_person(db, upload, name, designation, company)
+    upload.extraction_status, upload.error = "done", None
+    db.commit()
+    return contact
+
+
+def process(db: Session, upload: Upload) -> bool:
+    """Read one pending upload. Returns False if the LLM is unreachable (caller stops for now)."""
+    try:
+        people, unclear = extraction.extract(file_path(upload).read_bytes())
+    except extraction.LLMUnavailable as e:
+        log.warning("Ollama unavailable, upload %s stays pending: %s", upload.id, e)
+        upload.error = "The screenshot reader is offline. It will retry automatically."
+        db.commit()
+        return False
+    except extraction.BadOutput as e:
+        upload.attempts += 1
+        upload.error = str(e)
+        if upload.attempts >= MAX_BAD_ANSWERS:
+            upload.extraction_status = "failed"
+        db.commit()
+        return True
+
+    upload.unclear = unclear
+    if not people:
+        upload.extraction_status, upload.error = "failed", "No people found in this screenshot"
+    else:
+        for p in people:
+            add_person(db, upload, p.name, p.designation, p.company)
+        upload.extraction_status, upload.error = "done", None
+    db.commit()
+    return True
+
+
+# One reader at a time per process (the GPU is shared anyway). Across processes (backend + bot), each
+# upload is claimed with SELECT ... FOR UPDATE SKIP LOCKED so it is never read twice.
+_lock = threading.Lock()
+
+
+def _claim(db: Session, *where) -> Upload | None:
+    return db.scalar(select(Upload).where(Upload.extraction_status == "pending", *where)
+                     .order_by(Upload.id).limit(1).with_for_update(skip_locked=True))
+
+
+def _process_safely(db: Session, upload: Upload) -> bool:
+    try:
+        return process(db, upload)
+    except Exception as e:  # never let one bad file block the queue
+        log.exception("Extraction failed for upload %s", upload.id)
+        db.rollback()
+        upload.extraction_status, upload.error = "failed", f"Couldn't read this screenshot ({e.__class__.__name__})"
+        db.commit()
+        return True
+
+
+def run_pending(session_factory=SessionLocal):
+    """Read every pending upload once, oldest first. Called right after an upload and every few minutes."""
+    with _lock, session_factory() as db:
+        seen: list[int] = []
+        while upload := _claim(db, Upload.id.notin_(seen)):
+            seen.append(upload.id)
+            if not _process_safely(db, upload):
+                db.commit()
+                return  # LLM is down; try again later
+
+
+def read_now(upload_id: int, session_factory=SessionLocal):
+    """Read one upload right away (the bot waits for this to reply). No-op if someone else has it."""
+    with _lock, session_factory() as db:
+        if upload := _claim(db, Upload.id == upload_id):
+            _process_safely(db, upload)
+        db.commit()

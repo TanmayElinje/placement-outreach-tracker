@@ -1,0 +1,69 @@
+export type Role = "admin" | "officer" | "uploader";
+export type User = { id: number; name: string; username: string; role: Role; is_active: boolean; telegram_linked: boolean };
+export type Company = { id: number; name: string };
+export type CompanyRow = Company & { contact_count: number };
+export type ContactBrief = {
+  id: number; name: string; designation: string; company: Company; status: string; closed_outcome: string | null;
+};
+export type Contact = ContactBrief & {
+  profile_url: string | null; offline_note: string | null; updated_at: string; search_url: string;
+  duplicate_of: ContactBrief | null; suggested_company: Company | null;
+  follow_up_on: string | null; next_reminder_on: string | null; auto_close_on: string | null;
+  nudge_count: number; stale: boolean;
+};
+export type Interaction = { id: number; direction: "sent" | "received"; text: string; occurred_at: string; logged_by_name: string };
+export type History = { from_status: string | null; to_status: string; changed_at: string; changed_by_name: string | null };
+export type UploadBrief = {
+  id: number; uploaded_by_name: string; source: string; extraction_status: "pending" | "done" | "failed";
+  error: string | null; unclear: boolean; created_at: string;
+};
+export type Upload = UploadBrief & { contacts: ContactBrief[] };
+export type ContactDetail = Contact & {
+  interactions: Interaction[]; history: History[]; uploads: UploadBrief[]; uploaded_by: string[];
+};
+export type Suggestion = { kind: "hold" | "reopen"; contacts: ContactBrief[] };
+export type StatusResult = ContactDetail & { suggestion: Suggestion | null };
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number, public body: any) { super(message); }
+}
+
+export let onUnauthorized = () => {};
+export const setOnUnauthorized = (fn: () => void) => { onUnauthorized = fn; };
+
+export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const res = await fetch("/api" + path, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 401 && path !== "/auth/login") onUnauthorized();
+    const detail = data?.detail;
+    throw new ApiError(typeof detail === "string" ? detail : "Something went wrong", res.status, data);
+  }
+  return data as T;
+}
+
+/** "2026-01-05" (a plain date) -> "5 Jan 2026" */
+export const fmtDay = (day: string) =>
+  new Date(day + "T00:00:00").toLocaleDateString("en-IN", { dateStyle: "medium" });
+
+export const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+/** Why this contact shows up on Today, in plain words (SPEC §6). */
+export function reminderReason(c: Contact): string {
+  if (c.follow_up_on) return "Follow-up date you set";
+  if (c.nudge_count === 0) return "No reply 5 days after your message. Nudge them on LinkedIn, then tap Nudged.";
+  return "Still no reply 10 days after your nudge. Nudge once more, then tap Nudged.";
+}
+
+export const fmtDate = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+
+// Same lists as backend/app/models.py (SPEC §5).
+export const STATUSES = ["New", "Request sent", "Connected", "Messaged", "Replied", "Moved offline", "On hold", "Closed"];
+export const OUTCOMES = ["Drive happened", "Hired", "Not hiring", "No response", "Wrong person",
+  "Company engaged via another contact"];
+export const go = (path: string) => { location.hash = path; };
