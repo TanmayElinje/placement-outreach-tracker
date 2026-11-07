@@ -2,15 +2,15 @@ import { useRef } from "react";
 
 /** A screenshot thumbnail; clicking it shows the full image in a popup on the same page.
  *  Uses the browser's <dialog>: Esc closes it for free; a click outside the image closes it too. */
-export function Screenshot({ uploadId, className = "", children }:
-  { uploadId: number; className?: string; children?: React.ReactNode }) {
+export function Screenshot({ uploadId, className = "", imgClassName = "", children }:
+  { uploadId: number; className?: string; imgClassName?: string; children?: React.ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const src = `/api/uploads/${uploadId}/file`;
   return (
     <>
       <button type="button" onClick={() => dialog.current?.showModal()} title="View screenshot"
-        className="shrink-0 cursor-zoom-in text-left">
-        <img src={src} alt="Screenshot" className={className} />
+        className={`cursor-zoom-in text-left ${className}`}>
+        <img src={src} alt="Screenshot" className={imgClassName} />
         {children}
       </button>
       <dialog ref={dialog} onClick={e => e.target === dialog.current && dialog.current?.close()}

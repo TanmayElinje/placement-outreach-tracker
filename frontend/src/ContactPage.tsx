@@ -82,21 +82,26 @@ export function ContactPage({ id }: { id: number }) {
         <div className="space-y-4">
           <StatusPanel c={c} change={body => run("/status", body)} />
           <FollowUp c={c} nudge={() => run("/nudge", undefined)} setDate={on => run("/follow-up", { on })} />
+          {c.uploads.length > 0 && (
+            <div className="card space-y-3">
+              <div className="flex items-baseline justify-between">
+                <h2 className="font-semibold">Screenshot{c.uploads.length > 1 && "s"}</h2>
+                <span className="text-xs text-stone-500">Click to enlarge</span>
+              </div>
+              {c.uploads.some(u => u.unclear) &&
+                <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm text-amber-800">The image was unclear; check the details.</p>}
+              <div className={`grid gap-3 ${c.uploads.length > 1 ? "grid-cols-2" : ""}`}>
+                {c.uploads.map(u => (
+                  <Screenshot key={u.id} uploadId={u.id} className="block"
+                    imgClassName={`w-full rounded-lg border border-stone-200 bg-stone-100 object-cover object-[50%_18%] ${c.uploads.length > 1 ? "h-40" : "h-64"}`}>
+                    <span className="mt-1.5 block text-xs text-stone-500">{u.uploaded_by_name} · {fmtDate(u.created_at)}</span>
+                  </Screenshot>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
-      {c.uploads.length > 0 && (
-        <div className="card space-y-2">
-          <h2 className="font-semibold">Screenshot{c.uploads.length > 1 && "s"}</h2>
-          {c.uploads.some(u => u.unclear) && <p className="text-sm text-amber-700">The screenshot was unclear; please check the details above.</p>}
-          <div className="flex flex-wrap gap-3">
-            {c.uploads.map(u => (
-              <Screenshot key={u.id} uploadId={u.id} className="mb-1 max-h-72 rounded border border-stone-200">
-                <span className="block text-xs text-stone-500">Uploaded by {u.uploaded_by_name}, {fmtDate(u.created_at)}</span>
-              </Screenshot>
-            ))}
-          </div>
-        </div>
-      )}
       <Messages c={c} add={async (body) => {
         try { await api(`/contacts/${id}/interactions`, "POST", body); setC(await api(`/contacts/${id}`)); return true; }
         catch (e: any) { setError({ msg: e.message }); return false; }
