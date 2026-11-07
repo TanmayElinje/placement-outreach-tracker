@@ -8,10 +8,12 @@ from ..schemas import (AnswerIn, CompanyOut, CompanyRow, ContactDetail, ContactI
                        FollowUpIn, IdsIn, InteractionIn, InteractionOut, StatusIn, StatusOut, TodayOut)
 from ..services import contacts as svc
 from ..services.dashboard import dashboard as dashboard_numbers
-from .auth import staff
+from .auth import current_user, staff
 
 # Phase 1: contacts are officer/admin only. Uploaders get their own view in Phase 2 ("My uploads").
 router = APIRouter(prefix="/api", dependencies=[Depends(staff)])
+# Counts only, no names: fine for everyone, including the HoD (uploader), to see how outreach is going.
+overview = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
 
 
 def _contact(db: Session, contact_id: int) -> Contact:
@@ -27,7 +29,7 @@ def list_contacts(q: str | None = None, status: str | None = None, company_id: i
     return svc.list_contacts(db, q, status, company_id, stale)
 
 
-@router.get("/dashboard")
+@overview.get("/dashboard")
 def dashboard(month: str | None = None, db: Session = Depends(get_db)):
     return dashboard_numbers(db, month)
 

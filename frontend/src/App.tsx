@@ -37,7 +37,8 @@ export default function App() {
     ? [["Daily work", [["today", "Today"], ["contacts", "Contacts"], ["companies", "Companies"]]],
        ["Screenshots", [["upload", "Upload"], ["uploads", "Uploads"]]],
        ["Reports", [["dashboard", "Dashboard"]]]]
-    : [["Screenshots", [["upload", "Upload"], ["uploads", "My uploads"]]]];
+    : [["Overview", [["dashboard", "Dashboard"]]],
+       ["Screenshots", [["upload", "Upload"], ["uploads", "My uploads"]]]];
   if (user.role === "admin") groups.push(["Settings", [["admin", "Users"]]]);
   const current = section || (staff ? "today" : "upload");
 
@@ -50,16 +51,16 @@ export default function App() {
     uploads: staff ? ["Uploads", "Every screenshot sent in, and who was added from it."]
                    : ["My uploads", "Screenshots you sent, and where each person is now."],
     dashboard: ["Dashboard", "How outreach is going, overall or month by month."],
-    admin: ["Users", "Who can log in, their role, and their Telegram link."],
+    admin: ["Users", "Who can log in and what they can do."],
   };
   const header = id ? null : titles[current];
 
   let page;
   if (current === "upload") page = <UploadPage staff={staff} />;
   else if (current === "uploads") page = <UploadsPage staff={staff} />;
+  else if (current === "dashboard") page = <Dashboard />;
   else if (!staff) page = <div className="card">Page not found.</div>;
   else if (current === "today") page = <Today />;
-  else if (current === "dashboard") page = <Dashboard />;
   else if (current === "contacts" && id) page = <ContactPage id={Number(id)} />;
   else if (current === "contacts") page = <Contacts />;
   else if (current === "companies" && id) page = <CompanyPage id={Number(id)} />;

@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Placement Outreach Tracker", lifespan=lifespan)
-for r in (auth.router, contacts.router, uploads.router, users.router):
+for r in (auth.router, contacts.router, contacts.overview, uploads.router, users.router):
     app.include_router(r)
 
 

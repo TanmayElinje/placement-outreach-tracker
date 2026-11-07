@@ -1,5 +1,5 @@
 export type Role = "admin" | "officer" | "uploader";
-export type User = { id: number; name: string; username: string; role: Role; is_active: boolean; telegram_linked: boolean };
+export type User = { id: number; name: string; username: string; role: Role; is_active: boolean };
 export type Company = { id: number; name: string };
 export type CompanyRow = Company & { contact_count: number };
 export type ContactBrief = {

@@ -1,6 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text
+from sqlalchemy import DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -24,13 +24,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(100), unique=True)
     password_hash: Mapped[str] = mapped_column(String(200))
     role: Mapped[str] = mapped_column(String(20))
-    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, unique=True)
     is_active: Mapped[bool] = mapped_column(default=True)
-
-    @property
-    def telegram_linked(self) -> bool:
-        return self.telegram_chat_id is not None
-
 
 class Company(Base):
     __tablename__ = "companies"
@@ -107,7 +101,7 @@ class Upload(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     file_path: Mapped[str] = mapped_column(String(300))
-    source: Mapped[str] = mapped_column(String(10), default="web")  # web / telegram
+    source: Mapped[str] = mapped_column(String(10), default="web")  # web (a "telegram" source existed while the bot did)
     extraction_status: Mapped[str] = mapped_column(String(10), default="pending")  # pending / done / failed
     attempts: Mapped[int] = mapped_column(default=0)  # bad LLM answers so far; LLM being down doesn't count
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -158,11 +152,3 @@ class StatusHistory(Base):
     def changed_by_name(self) -> str | None:
         return self.changer.name if self.changer else None
 
-
-class TelegramInvite(Base):
-    """One-time code the admin gives a user; they send /start <code> to the bot to link their chat."""
-    __tablename__ = "telegram_invites"
-    code: Mapped[str] = mapped_column(String(20), primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

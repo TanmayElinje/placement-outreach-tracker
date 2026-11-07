@@ -46,3 +46,20 @@ def test_dashboard(db, officer, monkeypatch):
 def test_bad_month(db):
     with pytest.raises(svc.ServiceError):
         dashboard(db, "Nov 2026")
+
+
+def test_uploader_sees_dashboard_but_not_contacts(db, officer, hod):
+    from fastapi.testclient import TestClient
+    from app.db import get_db
+    from app.main import app
+    svc.create_contact(db, officer, "A", "X")
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+    try:
+        assert client.get("/api/dashboard").status_code == 401  # still needs a login
+        client.post("/api/auth/login", json={"username": "hod", "password": "password1"})
+        r = client.get("/api/dashboard")
+        assert r.status_code == 200 and r.json()["by_status"]["New"] == 1
+        assert client.get("/api/contacts").status_code == 403  # counts only, no names
+    finally:
+        app.dependency_overrides.clear()

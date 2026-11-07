@@ -1,4 +1,4 @@
-"""Contacts, companies, status changes and the message log. Web API and (later) the bot both call these."""
+"""Contacts, companies, status changes and the message log. The web API is a thin wrapper over these."""
 import re
 from datetime import date, datetime, timedelta, timezone
 from difflib import SequenceMatcher
