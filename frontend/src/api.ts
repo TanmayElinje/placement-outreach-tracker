@@ -6,7 +6,7 @@ export type ContactBrief = {
   id: number; name: string; designation: string; company: Company; status: string; closed_outcome: string | null;
 };
 export type Contact = ContactBrief & {
-  profile_url: string | null; offline_note: string | null; updated_at: string; search_url: string;
+  profile_url: string | null; offline_note: string | null; updated_at: string; search_url: string; search_name_url: string; google_url: string;
   duplicate_of: ContactBrief | null; suggested_company: Company | null;
   follow_up_on: string | null; next_reminder_on: string | null; auto_close_on: string | null;
   nudge_count: number; stale: boolean;

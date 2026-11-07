@@ -1,4 +1,6 @@
 """Service tests on in-memory SQLite (no Postgres needed), plus one API walk New -> Closed."""
+from urllib.parse import quote
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -24,9 +26,28 @@ def test_normalise_rejects_non_linkedin(bad):
         svc.normalise_profile_url(bad)
 
 
-def test_search_url():
-    assert svc.linkedin_search_url("Priya Sharma", "Infosys & Co") == \
-        "https://www.linkedin.com/search/results/people/?keywords=Priya%20Sharma%20Infosys%20%26%20Co"
+LI = "https://www.linkedin.com/search/results/people/?keywords="
+
+
+@pytest.mark.parametrize("name,company,keywords", [
+    ("Priya Sharma", "Infosys", "Priya Sharma Infosys"),
+    ("Priya Sharma", "Infosys & Co", "Priya Sharma Infosys"),
+    ("Ritesh Dahite", "Peocit Software Solutions Pune", "Ritesh Dahite Peocit Software"),
+    ("Saish Phondke", "Jaysynth Orgochem Limited", "Saish Phondke Jaysynth Orgochem"),
+    ("Hrishikesh Sapkal", "Digiweave Mediatech LLP", "Hrishikesh Sapkal Digiweave Mediatech"),
+    ("Shubham Kothawade", "MUFG Pension & Market Services", "Shubham Kothawade MUFG Pension"),
+    ("Niranjan Sardeshpande", "Thane, Maharashtra, India", "Niranjan Sardeshpande"),  # a location, not a company
+    ("Asha Rao (She/Her)", "Unknown", "Asha Rao"),
+    ("Balaji. M, PHR", "TCS", "Balaji M TCS"),
+])
+def test_search_url(name, company, keywords):
+    assert svc.linkedin_search_url(name, company) == LI + quote(keywords)
+
+
+def test_backup_search_links():
+    assert svc.linkedin_search_url("Priya Sharma") == LI + "Priya%20Sharma"
+    assert svc.google_search_url("Priya Sharma", "Infosys Ltd") == \
+        "https://www.google.com/search?q=" + quote('site:linkedin.com/in "Priya Sharma" Infosys')
 
 
 def test_company_reused_by_normalised_name(db, officer):

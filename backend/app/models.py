@@ -80,6 +80,16 @@ class Contact(Base):
         return linkedin_search_url(self.name, self.company.name)
 
     @property
+    def search_name_url(self) -> str:
+        from .services.contacts import linkedin_search_url
+        return linkedin_search_url(self.name)
+
+    @property
+    def google_url(self) -> str:
+        from .services.contacts import google_search_url
+        return google_search_url(self.name, self.company.name)
+
+    @property
     def stale(self) -> bool:
         changed = self.status_changed_at
         if changed.tzinfo is None:  # SQLite (tests) drops the timezone

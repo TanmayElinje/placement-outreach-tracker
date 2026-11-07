@@ -23,8 +23,31 @@ class DuplicateProfile(ServiceError):
 
 # ---- LinkedIn helpers (the only LinkedIn code allowed: build a URL, normalise a pasted one) ----
 
-def linkedin_search_url(name: str, company: str) -> str:
-    return "https://www.linkedin.com/search/results/people/?keywords=" + quote(f"{name} {company}".strip())
+def search_name(name: str) -> str:
+    """Name as people would type it: no '(She/Her)', no ', PHR', no stray dots ('Balaji. M' -> 'Balaji M')."""
+    name = re.sub(r"\(.*?\)", " ", name).split(",")[0]
+    return " ".join(re.findall(r"[\w'-]+", name))
+
+
+def search_company(company: str) -> str:
+    """The first two meaningful words of the company. LinkedIn only returns profiles containing every
+    keyword, so 'Peocit Software Solutions Pune' or 'Jaysynth Orgochem Limited' would find nobody.
+    Empty when it looks like a location ('Thane, Maharashtra, India') or is unknown."""
+    if "," in company or company.strip().lower() == "unknown":
+        return ""
+    words = [w for w in re.findall(r"\w+", company) if w.lower() not in LEGAL_WORDS]
+    return " ".join(words[:2])
+
+
+def linkedin_search_url(name: str, company: str = "") -> str:
+    keywords = f"{search_name(name)} {search_company(company)}".strip()
+    return "https://www.linkedin.com/search/results/people/?keywords=" + quote(keywords)
+
+
+def google_search_url(name: str, company: str) -> str:
+    """Fallback when LinkedIn's own search misses: Google, limited to LinkedIn profile pages."""
+    q = f'site:linkedin.com/in "{search_name(name)}" {search_company(company)}'.strip()
+    return "https://www.google.com/search?q=" + quote(q)
 
 
 def normalise_profile_url(url: str) -> str:

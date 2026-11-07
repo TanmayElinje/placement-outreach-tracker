@@ -107,6 +107,8 @@ class ContactOut(ContactBrief):
     offline_note: str | None
     updated_at: datetime
     search_url: str
+    search_name_url: str
+    google_url: str
     duplicate_of: ContactBrief | None
     suggested_company: CompanyOut | None
     follow_up_on: date | None

@@ -140,7 +140,13 @@ function Details({ c, save }: { c: ContactDetail; save: (f: object) => Promise<b
         {field("company", "Company")}
         <a className="text-xs text-stone-500 underline" href={`#/companies/${c.company.id}`}>See all at {c.company.name}</a>
       </div>
-      <a className="btn-light inline-block" href={c.search_url} target="_blank" rel="noreferrer">Search on LinkedIn ↗</a>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <a className="btn-light" href={c.search_url} target="_blank" rel="noreferrer">Search on LinkedIn ↗</a>
+        <span className="text-xs text-stone-500">Not found? Try
+          {" "}<a className="link" href={c.search_name_url} target="_blank" rel="noreferrer">name only</a>
+          {" "}or{" "}<a className="link" href={c.google_url} target="_blank" rel="noreferrer">Google</a>
+        </span>
+      </div>
       {field("profile_url", "Profile URL", "Paste the LinkedIn profile link")}
       {c.profile_url && <a className="link text-sm" href={c.profile_url} target="_blank" rel="noreferrer">Open profile ↗</a>}
       <div><button className="btn" disabled={!dirty} onClick={() => save(f)}>Save</button></div>
