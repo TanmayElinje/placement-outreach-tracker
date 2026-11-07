@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, fmtDate, go, type ContactDetail, type Upload } from "./api";
 import { StatusBadge } from "./Contacts";
+import { Screenshot } from "./Screenshot";
 
 // Upload uses multipart, so it can't go through api() (which sends JSON).
 async function sendFiles(files: File[]): Promise<Upload[]> {
@@ -93,9 +94,7 @@ function UploadCard({ u, staff, reload }: { u: Upload; staff: boolean; reload: (
   }[u.extraction_status];
   return (
     <div className="card flex flex-col gap-3 sm:flex-row">
-      <a href={`/api/uploads/${u.id}/file`} target="_blank" rel="noreferrer" className="shrink-0">
-        <img src={`/api/uploads/${u.id}/file`} alt="Screenshot" className="h-28 w-full rounded border border-stone-200 bg-stone-50 object-contain sm:w-44" />
-      </a>
+      <Screenshot uploadId={u.id} className="h-28 w-full rounded border border-stone-200 bg-stone-50 object-contain sm:w-44" />
       <div className="min-w-0 flex-1 space-y-2 text-sm">
         <div className="text-xs text-stone-500">{fmtDate(u.created_at)}{staff && ` · uploaded by ${u.uploaded_by_name}`}</div>
         <p className={u.extraction_status === "failed" ? "text-rose-700" : u.extraction_status === "pending" ? "text-stone-600" : ""}>{status}</p>

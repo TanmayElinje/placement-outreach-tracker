@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError, fmtDate, fmtDay, go, OUTCOMES, STATUSES, todayIST, type ContactDetail,
   type StatusResult, type Suggestion } from "./api";
 import { StatusBadge } from "./Contacts";
+import { Screenshot } from "./Screenshot";
 
 export function ContactPage({ id }: { id: number }) {
   const [c, setC] = useState<ContactDetail | null>(null);
@@ -89,10 +90,9 @@ export function ContactPage({ id }: { id: number }) {
           {c.uploads.some(u => u.unclear) && <p className="text-sm text-amber-700">The screenshot was unclear; please check the details above.</p>}
           <div className="flex flex-wrap gap-3">
             {c.uploads.map(u => (
-              <a key={u.id} href={`/api/uploads/${u.id}/file`} target="_blank" rel="noreferrer" className="text-xs text-stone-500">
-                <img src={`/api/uploads/${u.id}/file`} alt="Screenshot" className="mb-1 max-h-72 rounded border border-stone-200" />
-                Uploaded by {u.uploaded_by_name}, {fmtDate(u.created_at)}
-              </a>
+              <Screenshot key={u.id} uploadId={u.id} className="mb-1 max-h-72 rounded border border-stone-200">
+                <span className="block text-xs text-stone-500">Uploaded by {u.uploaded_by_name}, {fmtDate(u.created_at)}</span>
+              </Screenshot>
             ))}
           </div>
         </div>
