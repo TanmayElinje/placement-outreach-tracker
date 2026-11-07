@@ -22,7 +22,11 @@ export function UploadPage({ staff }: { staff: boolean }) {
   const add = (list: FileList | null) => list && setFiles([...files, ...Array.from(list).filter(f => f.type.startsWith("image/"))]);
   const submit = async () => {
     setBusy(true); setError("");
-    try { const saved = await sendFiles(files); setIds(saved.map(u => u.id)); setFiles([]); }
+    try {
+      const saved = await sendFiles(files);
+      setIds(prev => [...saved.map(u => u.id), ...prev]); // keep earlier ones (maybe still reading) in the list
+      setFiles([]);
+    }
     catch (e: any) { setError(e.message); }
     setBusy(false);
   };
