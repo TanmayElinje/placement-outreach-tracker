@@ -10,15 +10,15 @@ export function Companies() {
   return (
     <div className="space-y-4">
       <input className="input max-w-xs" placeholder="Search companies" value={q} onChange={e => setQ(e.target.value)} />
-      <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
+      <ul className="divide-y divide-stone-100 rounded-lg border border-stone-200 bg-white">
         {shown.map(r => (
           <li key={r.id}>
-            <a href={`#/companies/${r.id}`} className="flex justify-between p-3 hover:bg-blue-50">
-              <span>{r.name}</span><span className="text-sm text-gray-500">{r.contact_count} contacts</span>
+            <a href={`#/companies/${r.id}`} className="flex justify-between p-3 hover:bg-teal-50">
+              <span>{r.name}</span><span className="text-sm text-stone-500">{r.contact_count} contacts</span>
             </a>
           </li>
         ))}
-        {!shown.length && <li className="p-3 text-sm text-gray-500">No companies.</li>}
+        {!shown.length && <li className="p-3 text-sm text-stone-500">No companies.</li>}
       </ul>
     </div>
   );
@@ -33,8 +33,8 @@ export function CompanyPage({ id }: { id: number }) {
   }, [id]);
   return (
     <div className="space-y-4">
-      <a href="#/companies" className="text-sm text-gray-600">← Companies</a>
-      <h1 className="text-xl font-semibold">{company?.name}</h1>
+      <a href="#/companies" className="text-sm text-stone-600">← Companies</a>
+      <h1 className="text-2xl font-bold tracking-tight">{company?.name}</h1>
       <ContactTable rows={contacts} />
     </div>
   );

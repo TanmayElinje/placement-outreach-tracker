@@ -2,35 +2,47 @@ import { useEffect, useState } from "react";
 import { api, fmtDate, go, STATUSES, type CompanyRow, type Contact, type ContactDetail } from "./api";
 
 
+// Muted colours by stage: grey = not started, teal = in progress, amber = needs care, stone = paused/finished.
+const STATUS_STYLE: Record<string, string> = {
+  "New": "bg-stone-100 text-stone-700 ring-stone-300",
+  "Request sent": "bg-teal-50 text-teal-800 ring-teal-200",
+  "Connected": "bg-teal-50 text-teal-800 ring-teal-200",
+  "Messaged": "bg-teal-100 text-teal-900 ring-teal-300",
+  "Replied": "bg-teal-700 text-white ring-teal-700",
+  "Moved offline": "bg-amber-100 text-amber-900 ring-amber-300",
+  "On hold": "bg-stone-200 text-stone-700 ring-stone-300",
+  "Closed": "bg-white text-stone-600 ring-stone-300",
+};
+
 export function StatusBadge({ c }: { c: Pick<Contact, "status" | "closed_outcome"> }) {
   return (
-    <span className="whitespace-nowrap rounded bg-gray-100 px-2 py-0.5 text-xs">
+    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATUS_STYLE[c.status] ?? STATUS_STYLE.New}`}>
       {c.status}{c.closed_outcome ? ` – ${c.closed_outcome}` : ""}
     </span>
   );
 }
 
 export function ContactTable({ rows }: { rows: Contact[] }) {
-  if (!rows.length) return <p className="text-sm text-gray-500">No contacts.</p>;
+  if (!rows.length) return <p className="empty">No contacts here.</p>;
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+    <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
       <table className="w-full text-sm">
-        <thead className="bg-gray-50 text-left text-gray-600">
+        <thead className="bg-stone-50 text-left text-stone-600">
           <tr><th className="p-2">Name</th><th className="hidden p-2 sm:table-cell">Designation</th><th className="p-2">Company</th>
             <th className="p-2">Status</th><th className="hidden p-2 sm:table-cell">Updated</th></tr>
         </thead>
         <tbody>
           {rows.map(c => (
-            <tr key={c.id} className="cursor-pointer border-t border-gray-100 hover:bg-blue-50" onClick={() => go(`/contacts/${c.id}`)}>
+            <tr key={c.id} className="cursor-pointer border-t border-stone-100 hover:bg-teal-50" onClick={() => go(`/contacts/${c.id}`)}>
               <td className="p-2 font-medium"><a href={`#/contacts/${c.id}`}>{c.name}</a></td>
               <td className="hidden p-2 sm:table-cell">{c.designation}</td>
               <td className="p-2">{c.company.name}</td>
               <td className="p-2">
                 <StatusBadge c={c} />
-                {c.stale && <span className="ml-1 rounded bg-gray-200 px-1.5 py-0.5 text-xs text-gray-700">Stale</span>}
+                {c.stale && <span className="ml-1 rounded bg-stone-200 px-1.5 py-0.5 text-xs text-stone-700">Stale</span>}
                 {(c.duplicate_of || c.suggested_company) && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">Check</span>}
               </td>
-              <td className="hidden whitespace-nowrap p-2 text-gray-500 sm:table-cell">{fmtDate(c.updated_at)}</td>
+              <td className="hidden whitespace-nowrap p-2 text-stone-500 sm:table-cell">{fmtDate(c.updated_at)}</td>
             </tr>
           ))}
         </tbody>
@@ -98,7 +110,7 @@ function AddContact({ companies }: { companies: CompanyRow[] }) {
       <input className="input" placeholder="Company" value={form.company} onChange={set("company")} list="companies" required />
       <datalist id="companies">{companies.map(c => <option key={c.id} value={c.name} />)}</datalist>
       <button className="btn">Add</button>
-      {error && <p className="text-sm text-red-600 sm:col-span-4">{error}</p>}
+      {error && <p className="text-sm text-rose-600 sm:col-span-4">{error}</p>}
     </form>
   );
 }

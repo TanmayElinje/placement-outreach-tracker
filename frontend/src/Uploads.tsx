@@ -37,10 +37,10 @@ export function UploadPage({ staff }: { staff: boolean }) {
         onDragOver={e => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
         onDrop={e => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
-        className={`block cursor-pointer rounded-lg border-2 border-dashed p-8 text-center ${over ? "border-blue-500 bg-blue-50" : "border-gray-300 bg-white"}`}>
+        className={`block cursor-pointer rounded-lg border-2 border-dashed p-8 text-center ${over ? "border-teal-500 bg-teal-50" : "border-stone-300 bg-white"}`}>
         <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={e => { add(e.target.files); e.target.value = ""; }} />
         <p className="font-medium">Drop LinkedIn screenshots here</p>
-        <p className="text-sm text-gray-500">or tap to choose. Several at once is fine.</p>
+        <p className="text-sm text-stone-500">or tap to choose. Several at once is fine.</p>
       </label>
       {files.length > 0 && (
         <div className="card space-y-2">
@@ -51,7 +51,7 @@ export function UploadPage({ staff }: { staff: boolean }) {
           </div>
         </div>
       )}
-      {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="rounded bg-rose-50 p-2 text-sm text-rose-700">{error}</p>}
       {ids.length > 0 && <UploadList ids={ids} staff={staff} />}
     </div>
   );
@@ -60,7 +60,6 @@ export function UploadPage({ staff }: { staff: boolean }) {
 export function UploadsPage({ staff }: { staff: boolean }) {
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">{staff ? "Uploads" : "My uploads"}</h1>
       <UploadList staff={staff} />
     </div>
   );
@@ -81,7 +80,7 @@ function UploadList({ ids, staff }: { ids?: number[]; staff: boolean }) {
   }, [pending, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!rows) return null;
-  if (!rows.length) return <p className="text-sm text-gray-500">No uploads yet.</p>;
+  if (!rows.length) return <p className="empty">No uploads yet.</p>;
   return <div className="space-y-3">{rows.map(u => <UploadCard key={u.id} u={u} staff={staff} reload={load} />)}</div>;
 }
 
@@ -95,17 +94,17 @@ function UploadCard({ u, staff, reload }: { u: Upload; staff: boolean; reload: (
   return (
     <div className="card flex flex-col gap-3 sm:flex-row">
       <a href={`/api/uploads/${u.id}/file`} target="_blank" rel="noreferrer" className="shrink-0">
-        <img src={`/api/uploads/${u.id}/file`} alt="Screenshot" className="h-28 w-full rounded border border-gray-200 bg-gray-50 object-contain sm:w-44" />
+        <img src={`/api/uploads/${u.id}/file`} alt="Screenshot" className="h-28 w-full rounded border border-stone-200 bg-stone-50 object-contain sm:w-44" />
       </a>
       <div className="min-w-0 flex-1 space-y-2 text-sm">
-        <div className="text-xs text-gray-500">{fmtDate(u.created_at)}{staff && ` · uploaded by ${u.uploaded_by_name}`}</div>
-        <p className={u.extraction_status === "failed" ? "text-red-700" : u.extraction_status === "pending" ? "text-gray-600" : ""}>{status}</p>
+        <div className="text-xs text-stone-500">{fmtDate(u.created_at)}{staff && ` · uploaded by ${u.uploaded_by_name}`}</div>
+        <p className={u.extraction_status === "failed" ? "text-rose-700" : u.extraction_status === "pending" ? "text-stone-600" : ""}>{status}</p>
         {u.unclear && <p className="text-amber-700">The screenshot was unclear; details may need checking.</p>}
         <ul className="space-y-1">
           {u.contacts.map(c => (
             <li key={c.id} className="flex flex-wrap items-center gap-2">
               {staff ? <a className="link" href={`#/contacts/${c.id}`}>{c.name}</a> : <span className="font-medium">{c.name}</span>}
-              <span className="text-gray-600">{[c.designation, c.company.name].filter(Boolean).join(" @ ")}</span>
+              <span className="text-stone-600">{[c.designation, c.company.name].filter(Boolean).join(" @ ")}</span>
               <StatusBadge c={c} />
             </li>
           ))}
@@ -136,7 +135,7 @@ function AddPerson({ uploadId, done }: { uploadId: number; done: () => void }) {
     <form onSubmit={submit} className="grid gap-2 sm:grid-cols-4">
       {field("name", "Name", true)}{field("designation", "Designation")}{field("company", "Company", true)}
       <button className="btn">Add</button>
-      {error && <p className="text-red-600 sm:col-span-4">{error}</p>}
+      {error && <p className="text-rose-600 sm:col-span-4">{error}</p>}
     </form>
   );
 }

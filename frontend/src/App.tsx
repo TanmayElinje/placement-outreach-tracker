@@ -33,11 +33,26 @@ export default function App() {
   if (!user) return <Login onLogin={setUser} />;
 
   const staff = user.role !== "uploader";
-  const nav: [string, string][] = staff
-    ? [["today", "Today"], ["contacts", "Contacts"], ["companies", "Companies"], ["uploads", "Uploads"], ["upload", "Upload"], ["dashboard", "Dashboard"]]
-    : [["upload", "Upload"], ["uploads", "My uploads"]];
-  if (user.role === "admin") nav.push(["admin", "Admin"]);
+  const groups: [string, [string, string][]][] = staff
+    ? [["Daily work", [["today", "Today"], ["contacts", "Contacts"], ["companies", "Companies"]]],
+       ["Screenshots", [["upload", "Upload"], ["uploads", "Uploads"]]],
+       ["Reports", [["dashboard", "Dashboard"]]]]
+    : [["Screenshots", [["upload", "Upload"], ["uploads", "My uploads"]]]];
+  if (user.role === "admin") groups.push(["Settings", [["admin", "Users"]]]);
   const current = section || (staff ? "today" : "upload");
+
+  // Title + one plain sentence for each top-level page (detail pages have their own heading).
+  const titles: Record<string, [string, string]> = {
+    today: ["Today", "Follow-ups that are due, and new contacts waiting to be processed."],
+    contacts: ["Contacts", "Everyone being reached out to. Click a name to open it."],
+    companies: ["Companies", "Each company and how many of its people are in the tracker."],
+    upload: ["Upload screenshots", "Send LinkedIn screenshots. The people in them are added automatically."],
+    uploads: staff ? ["Uploads", "Every screenshot sent in, and who was added from it."]
+                   : ["My uploads", "Screenshots you sent, and where each person is now."],
+    dashboard: ["Dashboard", "How outreach is going, overall or month by month."],
+    admin: ["Users", "Who can log in, their role, and their Telegram link."],
+  };
+  const header = id ? null : titles[current];
 
   let page;
   if (current === "upload") page = <UploadPage staff={staff} />;
@@ -53,21 +68,77 @@ export default function App() {
   else page = <div className="card">Page not found.</div>;
 
   const logout = async () => { await api("/auth/logout", "POST"); setUser(null); };
+  const roleLabel = { admin: "Admin", officer: "Placement officer", uploader: "Uploader" }[user.role];
+  const navLink = ([key, label]: [string, string], mobile = false) => {
+    const active = current === key;
+    return (
+      <a key={key} href={`#/${key}`} aria-current={active ? "page" : undefined}
+        className={mobile
+          ? `rounded-full px-3 py-1.5 text-sm ${active ? "bg-white font-semibold text-teal-900" : "text-teal-100"}`
+          : `block rounded-lg border-l-4 px-3 py-2 text-sm ${active
+              ? "border-amber-400 bg-teal-800 font-semibold text-white"
+              : "border-transparent text-teal-100 hover:bg-teal-800/60 hover:text-white"}`}>
+        {label}
+      </a>
+    );
+  };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-10">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-        <span className="font-semibold">Outreach Tracker</span>
-        {/* On phones the links get their own row that scrolls sideways instead of wrapping. */}
-        <nav className="order-last -mx-4 flex w-full gap-4 overflow-x-auto whitespace-nowrap px-4 md:order-none md:mx-0 md:w-auto md:px-0">
-          {nav.map(([key, label]) => (
-            <a key={key} href={`#/${key}`} className={current === key ? "font-medium text-blue-700" : "text-gray-600"}>{label}</a>
+    <div className="min-h-screen md:flex">
+      {/* Desktop: sidebar */}
+      <aside className="hidden w-60 shrink-0 flex-col bg-teal-900 text-teal-50 md:flex md:sticky md:top-0 md:h-screen">
+        <Brand />
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          {groups.map(([title, links]) => (
+            <div key={title}>
+              <div className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-teal-300/80">{title}</div>
+              <div className="space-y-0.5">{links.map(l => navLink(l))}</div>
+            </div>
           ))}
         </nav>
-        <span className="ml-auto text-sm text-gray-500">{user.name}</span>
-        <button className="btn-light" onClick={logout}>Log out</button>
-      </header>
-      {page}
+        <div className="border-t border-teal-800 p-4 text-sm">
+          <div className="font-semibold text-white">{user.name}</div>
+          <div className="mb-3 text-teal-300">{roleLabel}</div>
+          <button className="w-full rounded-lg border border-teal-700 px-3 py-1.5 text-teal-100 hover:bg-teal-800" onClick={logout}>
+            Log out
+          </button>
+        </div>
+      </aside>
+
+      {/* Phones: top bar + sideways-scrolling menu */}
+      <div className="bg-teal-900 text-teal-50 md:hidden">
+        <div className="flex items-center justify-between px-4 pt-3">
+          <Brand compact />
+          <button className="rounded-lg border border-teal-700 px-3 py-1 text-sm text-teal-100" onClick={logout}>Log out</button>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto whitespace-nowrap px-3 py-3">
+          {groups.flatMap(([, links]) => links).map(l => navLink(l, true))}
+        </nav>
+      </div>
+
+      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 md:px-8 md:py-8">
+        <div className="mx-auto max-w-6xl">
+          {header && (
+            <div className="mb-6">
+              <h1 className="text-2xl font-bold tracking-tight">{header[0]}</h1>
+              <p className="mt-1 text-sm text-stone-500">{header[1]}</p>
+            </div>
+          )}
+          {page}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={`flex items-center gap-3 ${compact ? "" : "px-5 pb-2 pt-6"}`}>
+      <div className="grid h-9 w-9 place-items-center rounded-lg bg-amber-400 text-sm font-extrabold text-teal-950">OT</div>
+      <div className="leading-tight">
+        <div className="font-bold text-white">Outreach Tracker</div>
+        {!compact && <div className="text-xs text-teal-300">C-DAC Mumbai · Placements</div>}
+      </div>
     </div>
   );
 }
@@ -82,16 +153,24 @@ function Login({ onLogin }: { onLogin: (u: User) => void }) {
     catch (err: any) { setError(err.message); }
   };
   return (
-    <form onSubmit={submit} className="card mx-auto mt-24 max-w-sm space-y-3">
-      <h1 className="text-lg font-semibold">Outreach Tracker</h1>
-      <label className="block text-sm">Username
+    <div className="grid min-h-screen place-items-center bg-teal-900 px-4">
+    <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-xl sm:p-8">
+      <div className="flex items-center gap-3">
+        <div className="grid h-10 w-10 place-items-center rounded-lg bg-amber-400 font-extrabold text-teal-950">OT</div>
+        <div>
+          <h1 className="text-lg font-bold">Outreach Tracker</h1>
+          <p className="text-xs text-stone-500">C-DAC Mumbai · PGCP-AI placements</p>
+        </div>
+      </div>
+      <label className="block text-sm font-medium text-stone-700">Username
         <input className="input" value={username} onChange={e => setUsername(e.target.value)} autoFocus autoComplete="username" />
       </label>
-      <label className="block text-sm">Password
+      <label className="block text-sm font-medium text-stone-700">Password
         <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
       </label>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-rose-600">{error}</p>}
       <button className="btn w-full">Log in</button>
     </form>
+    </div>
   );
 }

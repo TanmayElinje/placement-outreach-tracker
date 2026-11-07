@@ -34,26 +34,25 @@ export function Admin() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Users</h1>
-      {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="rounded bg-rose-50 p-2 text-sm text-rose-700">{error}</p>}
       {invite && (
         <div className="card space-y-1 text-sm">
           <p>Telegram invite for <b>{invite.name}</b> (single use, valid 7 days):</p>
           {invite.link
             ? <p>Send them this link: <a className="link break-all" href={invite.link} target="_blank" rel="noreferrer">{invite.link}</a></p>
             : null}
-          <p>Or they open the bot and send: <code className="rounded bg-gray-100 px-1.5 py-0.5 text-base">/start {invite.code}</code></p>
+          <p>Or they open the bot and send: <code className="rounded bg-stone-100 px-1.5 py-0.5 text-base">/start {invite.code}</code></p>
           <button className="btn-light" onClick={() => setInvite(null)}>Done</button>
         </div>
       )}
-      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-gray-600">
+          <thead className="bg-stone-50 text-left text-stone-600">
             <tr><th className="p-2">Name</th><th className="p-2">Username</th><th className="p-2">Role</th><th className="p-2">Active</th><th className="p-2">Telegram</th><th /></tr>
           </thead>
           <tbody>
             {users.map(u => (
-              <tr key={u.id} className="border-t border-gray-100">
+              <tr key={u.id} className="border-t border-stone-100">
                 <td className="p-2">{u.name}</td>
                 <td className="p-2">{u.username}</td>
                 <td className="p-2">
