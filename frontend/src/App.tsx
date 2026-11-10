@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, setOnUnauthorized, type User } from "./api";
+import { api, setOnUnauthorized, setTabAccount, type User } from "./api";
 import { Contacts } from "./Contacts";
 import { ContactPage } from "./ContactPage";
 import { Companies, CompanyPage } from "./Companies";
@@ -22,15 +22,18 @@ function useRoute() {
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [switching, setSwitching] = useState(false); // showing the login form to add another account
+  const signIn = (u: User) => { setTabAccount(u.id); setUser(u); setSwitching(false); };
   const [section, id] = useRoute();
 
   useEffect(() => {
     setOnUnauthorized(() => setUser(null));
-    api<User>("/auth/me").then(setUser, () => setUser(null));
+    api<User>("/auth/me").then(signIn, () => setUser(null));
   }, []);
 
   if (user === undefined) return null;
-  if (!user) return <Login onLogin={setUser} />;
+  if (!user) return <Login onLogin={signIn} />;
+  if (switching) return <Login onLogin={signIn} onCancel={() => setSwitching(false)} />;
 
   const staff = user.role !== "uploader";
   const groups: [string, [string, string][]][] = staff
@@ -61,14 +64,15 @@ export default function App() {
   else if (current === "dashboard") page = <Dashboard />;
   else if (!staff) page = <div className="card">Page not found.</div>;
   else if (current === "today") page = <Today />;
-  else if (current === "contacts" && id) page = <ContactPage id={Number(id)} />;
+  else if (current === "contacts" && id) page = <ContactPage key={id} id={Number(id)} />;
   else if (current === "contacts") page = <Contacts />;
   else if (current === "companies" && id) page = <CompanyPage id={Number(id)} />;
   else if (current === "companies") page = <Companies />;
   else if (current === "admin" && user.role === "admin") page = <Admin />;
   else page = <div className="card">Page not found.</div>;
 
-  const logout = async () => { await api("/auth/logout", "POST"); setUser(null); };
+  // Signs out this tab's account only; other accounts signed in in this browser stay signed in.
+  const logout = async () => { await api("/auth/logout", "POST").catch(() => {}); setTabAccount(null); setUser(null); };
   const roleLabel = { admin: "Admin", officer: "Placement officer", uploader: "Uploader" }[user.role];
   const navLink = ([key, label]: [string, string], mobile = false) => {
     const active = current === key;
@@ -103,6 +107,9 @@ export default function App() {
           <button className="w-full rounded-lg border border-teal-700 px-3 py-1.5 text-teal-100 hover:bg-teal-800" onClick={logout}>
             Log out
           </button>
+          <button className="mt-2 w-full text-xs text-teal-300 hover:text-white hover:underline" onClick={() => setSwitching(true)}>
+            Use another account in this tab
+          </button>
         </div>
       </aside>
 
@@ -110,7 +117,10 @@ export default function App() {
       <div className="bg-teal-900 text-teal-50 md:hidden">
         <div className="flex items-center justify-between px-4 pt-3">
           <Brand compact />
-          <button className="rounded-lg border border-teal-700 px-3 py-1 text-sm text-teal-100" onClick={logout}>Log out</button>
+          <div className="flex items-center gap-2">
+            <button className="text-xs text-teal-300 underline" onClick={() => setSwitching(true)}>Switch</button>
+            <button className="rounded-lg border border-teal-700 px-3 py-1 text-sm text-teal-100" onClick={logout}>Log out</button>
+          </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto whitespace-nowrap px-3 py-3">
           {groups.flatMap(([, links]) => links).map(l => navLink(l, true))}
@@ -144,7 +154,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function Login({ onLogin }: { onLogin: (u: User) => void }) {
+function Login({ onLogin, onCancel }: { onLogin: (u: User) => void; onCancel?: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -171,6 +181,12 @@ function Login({ onLogin }: { onLogin: (u: User) => void }) {
       </label>
       {error && <p className="text-sm text-rose-600">{error}</p>}
       <button className="btn w-full">Log in</button>
+      {onCancel && (
+        <p className="text-center text-xs text-stone-500">
+          Your other account stays signed in.{" "}
+          <button type="button" className="font-medium text-teal-700 hover:underline" onClick={onCancel}>Go back</button>
+        </p>
+      )}
     </form>
     </div>
   );

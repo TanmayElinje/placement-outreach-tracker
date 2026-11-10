@@ -179,6 +179,7 @@ def test_api_upload_roles_and_manual_entry(db, officer, hod, monkeypatch):
         r = client.post(f"/api/uploads/{uid}/contacts", json={"name": "Priya", "company": "Infosys", "designation": "HR"})
         assert r.status_code == 200 and r.json()["uploaded_by"] == ["HoD"]
 
+        client.post("/api/auth/logout")  # officer signs out; only the HoD is signed in on this browser now
         login("hod")
         mine = client.get("/api/uploads").json()
         assert {u["id"] for u in mine} == {uid, uid + 1}  # not the officer's upload

@@ -34,20 +34,16 @@ export function ContactPage({ id }: { id: number }) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <a href="#/contacts" className="text-sm font-medium text-teal-700 hover:underline">← Contacts</a>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight">{c.name}</h1>
-          <StatusBadge c={c} />
-        </div>
-        <p className="mt-1 text-sm text-stone-500">{[c.designation, c.company.name].filter(Boolean).join(" @ ")}</p>
-      </div>
+      <a href="#/contacts" className="text-sm font-medium text-teal-700 hover:underline">← Contacts</a>
       {error && (
-        <p className="sticky top-0 z-10 rounded border border-rose-200 bg-rose-50 p-2 text-sm text-rose-700">
+        <p className="sticky top-0 z-10 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-sm text-rose-700">
           {error.msg}{" "}
           {error.existingId && <a className="link" href={`#/contacts/${error.existingId}`}>Open that contact</a>}
         </p>
       )}
+
+      <Summary c={c} save={fields => run("", fields, "PATCH")} />
+
       {suggestion && (
         <Question
           text={suggestion.kind === "hold"
@@ -77,146 +73,247 @@ export function ContactPage({ id }: { id: number }) {
             if (kept) { setC(kept); if (kept.id !== id) go(`/contacts/${kept.id}`); }
           }} />
       )}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Details c={c} save={fields => run("", fields, "PATCH")} />
-        <div className="space-y-4">
-          <StatusPanel c={c} change={body => run("/status", body)} />
-          <FollowUp c={c} nudge={() => run("/nudge", undefined)} setDate={on => run("/follow-up", { on })} />
-          {c.uploads.length > 0 && (
-            <div className="card space-y-3">
-              <div className="flex items-baseline justify-between">
-                <h2 className="font-semibold">Screenshot{c.uploads.length > 1 && "s"}</h2>
-                <span className="text-xs text-stone-500">Click to enlarge</span>
-              </div>
-              {c.uploads.some(u => u.unclear) &&
-                <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm text-amber-800">The image was unclear; check the details.</p>}
-              <div className={`grid gap-3 ${c.uploads.length > 1 ? "grid-cols-2" : ""}`}>
-                {c.uploads.map(u => (
+
+      {/* Phones: status first. Wide screens: activity on the left, status on the right. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <StatusCard c={c} change={body => run("/status", body)}
+          nudge={() => run("/nudge", undefined)} setDate={on => run("/follow-up", { on })} />
+        <Activity c={c} add={async (body) => {
+          try { await api(`/contacts/${id}/interactions`, "POST", body); setC(await api(`/contacts/${id}`)); return true; }
+          catch (e: any) { setError({ msg: e.message }); return false; }
+        }} />
+      </div>
+    </div>
+  );
+}
+
+/** Who this is, where it came from, and the LinkedIn actions. Editing opens only when asked for. */
+function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<boolean> }) {
+  const [editing, setEditing] = useState(false);
+  const [url, setUrl] = useState("");
+  const first = c.uploads[0];
+  return (
+    <div className="card">
+      <div className="flex gap-4">
+        {first && (
+          <div className="shrink-0">
+            <Screenshot uploadId={first.id} className="block"
+              imgClassName="h-28 w-20 rounded-lg border border-stone-200 bg-stone-100 object-cover object-[50%_18%] sm:h-32 sm:w-24" />
+            {c.uploads.length > 1 && (
+              <div className="mt-1 flex gap-1">
+                {c.uploads.slice(1).map(u => (
                   <Screenshot key={u.id} uploadId={u.id} className="block"
-                    imgClassName={`w-full rounded-lg border border-stone-200 bg-stone-100 object-cover object-[50%_18%] ${c.uploads.length > 1 ? "h-40" : "h-64"}`}>
-                    <span className="mt-1.5 block text-xs text-stone-500">{u.uploaded_by_name} · {fmtDate(u.created_at)}</span>
-                  </Screenshot>
+                    imgClassName="h-10 w-7 rounded border border-stone-200 object-cover object-top" />
                 ))}
               </div>
+            )}
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-bold tracking-tight">{c.name}</h1>
+              <StatusBadge c={c} />
             </div>
+            {!editing && <button className="text-sm font-medium text-teal-700 hover:underline" onClick={() => setEditing(true)}>Edit details</button>}
+          </div>
+          <p className="mt-0.5 text-stone-600">
+            {c.designation && <>{c.designation} @ </>}
+            <a className="font-medium text-stone-800 hover:text-teal-700 hover:underline" href={`#/companies/${c.company.id}`}
+              title={`Everyone at ${c.company.name}`}>{c.company.name}</a>
+          </p>
+          {c.uploads.length > 0 && (
+            <p className="mt-1 text-xs text-stone-500">
+              From a screenshot by {c.uploaded_by.join(", ")} · {fmtDate(first.created_at)}
+              {c.uploads.some(u => u.unclear) && <span className="ml-1.5 font-medium text-amber-700">· Image was unclear, check the details</span>}
+            </p>
           )}
         </div>
       </div>
-      <Messages c={c} add={async (body) => {
-        try { await api(`/contacts/${id}/interactions`, "POST", body); setC(await api(`/contacts/${id}`)); return true; }
-        catch (e: any) { setError({ msg: e.message }); return false; }
-      }} />
-      <div className="card">
-        <h2 className="mb-2 font-semibold">Status history</h2>
-        <ul className="space-y-1 text-sm">
-          {c.history.slice().reverse().map((h, i) => (
-            <li key={i}>
-              <span className="text-stone-500">{fmtDate(h.changed_at)}</span> · {h.from_status ? `${h.from_status} → ` : "Added as "}
-              <b>{h.to_status}</b> <span className="text-stone-500">{h.changed_by_name ? `by ${h.changed_by_name}` : "automatically"}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+
+      {editing ? (
+        <EditDetails c={c} save={save} close={() => setEditing(false)} />
+      ) : (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-stone-100 pt-4">
+          {c.profile_url ? (
+            <>
+              <a className="btn" href={c.profile_url} target="_blank" rel="noreferrer">Open LinkedIn profile ↗</a>
+              <span className="text-xs text-stone-500">Wrong person? Search again:{" "}
+                <a className="link" href={c.search_url} target="_blank" rel="noreferrer">LinkedIn</a>{" · "}
+                <a className="link" href={c.search_name_url} target="_blank" rel="noreferrer">name only</a>{" · "}
+                <a className="link" href={c.google_url} target="_blank" rel="noreferrer">Google</a>
+              </span>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <a className="btn" href={c.search_url} target="_blank" rel="noreferrer">Search on LinkedIn ↗</a>
+                <span className="text-xs text-stone-500">or try{" "}
+                  <a className="link" href={c.search_name_url} target="_blank" rel="noreferrer">name only</a>{" · "}
+                  <a className="link" href={c.google_url} target="_blank" rel="noreferrer">Google</a>
+                </span>
+              </div>
+              <form className="flex min-w-[16rem] flex-1 gap-2"
+                onSubmit={async e => { e.preventDefault(); if (await save({ profile_url: url })) setUrl(""); }}>
+                <input className="input" placeholder="Found them? Paste the profile link" value={url} onChange={e => setUrl(e.target.value)} required />
+                <button className="btn-light">Save</button>
+              </form>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
-function Details({ c, save }: { c: ContactDetail; save: (f: object) => Promise<boolean> }) {
-  const init = { name: c.name, designation: c.designation, company: c.company.name, profile_url: c.profile_url ?? "" };
-  const [f, setF] = useState(init);
-  useEffect(() => setF(init), [c]); // eslint-disable-line react-hooks/exhaustive-deps
-  const dirty = JSON.stringify(f) !== JSON.stringify(init);
+function EditDetails({ c, save, close }: { c: ContactDetail; save: (f: object) => Promise<boolean>; close: () => void }) {
+  const [f, setF] = useState({ name: c.name, designation: c.designation, company: c.company.name, profile_url: c.profile_url ?? "" });
   const field = (k: keyof typeof f, label: string, placeholder = "") => (
-    <label className="block text-sm text-stone-600">{label}
-      <input className="input text-stone-900" value={f[k]} placeholder={placeholder} onChange={e => setF({ ...f, [k]: e.target.value })} />
+    <label className="block text-sm font-medium text-stone-600">{label}
+      <input className="input mt-1" value={f[k]} placeholder={placeholder} onChange={e => setF({ ...f, [k]: e.target.value })} />
     </label>
   );
   return (
-    <div className="card space-y-3">
-      <h2 className="font-semibold">Details</h2>
-      {field("name", "Name")}
-      {field("designation", "Designation")}
-      <div>
+    <form className="mt-4 space-y-3 border-t border-stone-100 pt-4"
+      onSubmit={async e => { e.preventDefault(); if (await save(f)) close(); }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field("name", "Name")}
+        {field("designation", "Designation")}
         {field("company", "Company")}
-        <a className="text-xs text-stone-500 underline" href={`#/companies/${c.company.id}`}>See all at {c.company.name}</a>
+        {field("profile_url", "LinkedIn profile link", "Paste the profile link")}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <a className="btn-light" href={c.search_url} target="_blank" rel="noreferrer">Search on LinkedIn ↗</a>
-        <span className="text-xs text-stone-500">Not found? Try
-          {" "}<a className="link" href={c.search_name_url} target="_blank" rel="noreferrer">name only</a>
-          {" "}or{" "}<a className="link" href={c.google_url} target="_blank" rel="noreferrer">Google</a>
-        </span>
+      <div className="flex gap-2">
+        <button className="btn">Save</button>
+        <button type="button" className="btn-light" onClick={close}>Cancel</button>
       </div>
-      {field("profile_url", "Profile URL", "Paste the LinkedIn profile link")}
-      {c.profile_url && <a className="link text-sm" href={c.profile_url} target="_blank" rel="noreferrer">Open profile ↗</a>}
-      <div><button className="btn" disabled={!dirty} onClick={() => save(f)}>Save</button></div>
-    </div>
+    </form>
   );
 }
 
-function StatusPanel({ c, change }: { c: ContactDetail; change: (b: object) => Promise<boolean> }) {
+/** Status, its follow-up questions, and reminders: everything about "what happens next". */
+function StatusCard({ c, change, nudge, setDate }: {
+  c: ContactDetail; change: (b: object) => Promise<boolean>; nudge: () => void; setDate: (on: string | null) => void;
+}) {
   const [asking, setAsking] = useState<"Closed" | "Moved offline" | null>(null);
   const [note, setNote] = useState("");
   const pick = (s: string) => {
     if (s === "Closed" || s === "Moved offline") { setAsking(s); setNote(c.offline_note ?? ""); }
     else { setAsking(null); change({ status: s }); }
   };
+
+  let reminder = "No reminder set.";
+  if (c.follow_up_on) reminder = `Reminder on ${fmtDay(c.follow_up_on)} (your date).`;
+  else if (c.next_reminder_on) reminder = `No reply yet. Reminder to nudge on ${fmtDay(c.next_reminder_on)}.`;
+  else if (c.auto_close_on) reminder = `Nudged twice. Closes as No response on ${fmtDay(c.auto_close_on)} if there's no reply.`;
+
   return (
-    <div className="card space-y-3">
-      <h2 className="font-semibold">Status</h2>
-      {c.offline_note && <p className="text-sm text-stone-600">Offline note: {c.offline_note}</p>}
-      <div className="flex flex-wrap gap-2">
-        {STATUSES.map(s => (
-          <button key={s} onClick={() => pick(s)}
-            className={s === c.status ? "btn" : "btn-light"}>{s}</button>
-        ))}
-      </div>
-      {asking === "Closed" && (
-        <div className="space-y-2 rounded bg-stone-50 p-3">
-          <p className="text-sm">Outcome:</p>
-          <div className="flex flex-wrap gap-2">
-            {OUTCOMES.map(o => (
-              <button key={o} className="btn-light" onClick={async () => { if (await change({ status: "Closed", outcome: o })) setAsking(null); }}>{o}</button>
-            ))}
+    <div className="card space-y-4 lg:col-start-2 lg:row-start-1">
+      <div>
+        <h2 className="mb-2 font-semibold">Status</h2>
+        <div className="flex flex-wrap gap-1.5">
+          {STATUSES.map(s => (
+            <button key={s} onClick={() => pick(s)}
+              className={`rounded-full px-3 py-1.5 text-sm transition-colors ${s === c.status
+                ? "bg-teal-700 font-semibold text-white"
+                : "bg-stone-100 text-stone-700 hover:bg-teal-50 hover:text-teal-800"}`}>
+              {s}
+            </button>
+          ))}
+        </div>
+        {asking === "Closed" && (
+          <div className="mt-3 rounded-lg bg-stone-50 p-3">
+            <p className="mb-2 text-sm font-medium">How did it end?</p>
+            <div className="flex flex-wrap gap-1.5">
+              {OUTCOMES.map(o => (
+                <button key={o} className="btn-light py-1.5" onClick={async () => { if (await change({ status: "Closed", outcome: o })) setAsking(null); }}>{o}</button>
+              ))}
+              <button className="px-2 text-sm text-stone-500 hover:underline" onClick={() => setAsking(null)}>Cancel</button>
+            </div>
           </div>
-        </div>
-      )}
-      {asking === "Moved offline" && (
-        <form className="flex gap-2 rounded bg-stone-50 p-3"
-          onSubmit={async e => { e.preventDefault(); if (await change({ status: "Moved offline", note })) setAsking(null); }}>
-          <input className="input" autoFocus placeholder='Short note, e.g. "Shared HR email"' value={note} onChange={e => setNote(e.target.value)} />
-          <button className="btn">Save</button>
-        </form>
-      )}
+        )}
+        {asking === "Moved offline" && (
+          <form className="mt-3 flex gap-2 rounded-lg bg-stone-50 p-3"
+            onSubmit={async e => { e.preventDefault(); if (await change({ status: "Moved offline", note })) setAsking(null); }}>
+            <input className="input" autoFocus placeholder='Short note, e.g. "Shared HR email"' value={note} onChange={e => setNote(e.target.value)} />
+            <button className="btn">Save</button>
+          </form>
+        )}
+        {c.offline_note && !asking && <p className="mt-3 text-sm text-stone-600"><span className="font-medium">Offline note:</span> {c.offline_note}</p>}
+      </div>
+
+      <div className="space-y-3 border-t border-stone-100 pt-4 text-sm">
+        <h2 className="font-semibold">Follow-up</h2>
+        <p className="text-stone-700">{reminder}</p>
+        {c.status === "Messaged" && (
+          <div className="flex items-center gap-3">
+            <button className="btn-light" disabled={c.nudge_count >= 2} onClick={nudge}>Nudged</button>
+            <span className="text-stone-500">{c.nudge_count} of 2 nudges used</span>
+          </div>
+        )}
+        <label className="flex flex-wrap items-center gap-2 text-stone-700">Follow up on
+          <input type="date" className="input w-auto" min={todayIST()} value={c.follow_up_on ?? ""}
+            onChange={e => setDate(e.target.value || null)} />
+          {c.follow_up_on && <button type="button" className="text-teal-700 hover:underline" onClick={() => setDate(null)}>Clear</button>}
+        </label>
+      </div>
     </div>
   );
 }
 
-function FollowUp({ c, nudge, setDate }: { c: ContactDetail; nudge: () => void; setDate: (on: string | null) => void }) {
-  let info = "No reminder set.";
-  if (c.follow_up_on) info = `Reminder on ${fmtDay(c.follow_up_on)} (your date).`;
-  else if (c.next_reminder_on) info = `No reply yet. Reminder to nudge on ${fmtDay(c.next_reminder_on)}.`;
-  else if (c.auto_close_on) info = `Nudged twice. If there's no reply, it closes as No response on ${fmtDay(c.auto_close_on)}.`;
+/** Messages and status history in one card, one tab at a time. */
+function Activity({ c, add }: { c: ContactDetail; add: (b: object) => Promise<boolean> }) {
+  const [tab, setTab] = useState<"messages" | "history">("messages");
+  const [logging, setLogging] = useState(false);
+  const tabs: ["messages" | "history", string, number][] = [
+    ["messages", "Messages", c.interactions.length], ["history", "History", c.history.length]];
   return (
-    <div className="card space-y-3 text-sm">
-      <h2 className="font-semibold">Follow-up</h2>
-      <p className="text-stone-700">{info}</p>
-      {c.status === "Messaged" && (
-        <div className="flex items-center gap-2">
-          <button className="btn-light" disabled={c.nudge_count >= 2} onClick={nudge}>Nudged</button>
-          <span className="text-stone-500">{c.nudge_count} of 2 nudges used</span>
+    <div className="card lg:col-start-1 lg:row-start-1">
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-stone-100">
+        <div className="flex gap-4">
+          {tabs.map(([key, label, n]) => (
+            <button key={key} onClick={() => setTab(key)}
+              className={`-mb-px border-b-2 pb-2 text-sm font-semibold ${tab === key
+                ? "border-teal-700 text-teal-800" : "border-transparent text-stone-500 hover:text-stone-800"}`}>
+              {label} <span className="font-normal text-stone-400">{n}</span>
+            </button>
+          ))}
         </div>
+        {tab === "messages" && !logging &&
+          <button className="pb-2 text-sm font-medium text-teal-700 hover:underline" onClick={() => setLogging(true)}>+ Log a message</button>}
+      </div>
+
+      {tab === "messages" ? (
+        <div className="space-y-3">
+          {logging && <LogMessage add={add} close={() => setLogging(false)} />}
+          {c.interactions.length ? (
+            <ul className="space-y-2">
+              {c.interactions.slice().reverse().map(m => (
+                <li key={m.id} className={`rounded-lg p-3 text-sm ${m.direction === "sent" ? "bg-stone-100" : "border-l-4 border-teal-500 bg-teal-50"}`}>
+                  <div className="mb-0.5 text-xs text-stone-500">
+                    {m.direction === "sent" ? "Sent" : "Received"} · {fmtDate(m.occurred_at)} · logged by {m.logged_by_name}
+                  </div>
+                  <div className="whitespace-pre-wrap">{m.text}</div>
+                </li>
+              ))}
+            </ul>
+          ) : !logging && <p className="empty">No messages logged. This is optional; status changes are enough.</p>}
+        </div>
+      ) : (
+        <ol className="relative space-y-3 border-l-2 border-stone-200 pl-4 text-sm">
+          {c.history.slice().reverse().map((h, i) => (
+            <li key={i} className="relative">
+              <span className="absolute -left-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-teal-600" />
+              <div>{h.from_status ? <>{h.from_status} → </> : "Added as "}<b>{h.to_status}</b></div>
+              <div className="text-xs text-stone-500">{fmtDate(h.changed_at)} · {h.changed_by_name ? `by ${h.changed_by_name}` : "automatically"}</div>
+            </li>
+          ))}
+        </ol>
       )}
-      <label className="flex flex-wrap items-center gap-2">Follow up on
-        <input type="date" className="input w-auto" min={todayIST()} value={c.follow_up_on ?? ""}
-          onChange={e => setDate(e.target.value || null)} />
-        {c.follow_up_on && <button className="btn-light" onClick={() => setDate(null)}>Clear</button>}
-      </label>
     </div>
   );
 }
 
-function Messages({ c, add }: { c: ContactDetail; add: (b: object) => Promise<boolean> }) {
+function LogMessage({ add, close }: { add: (b: object) => Promise<boolean>; close: () => void }) {
   const [direction, setDirection] = useState<"sent" | "received">("sent");
   const [text, setText] = useState("");
   const [date, setDate] = useState(todayIST());
@@ -224,39 +321,27 @@ function Messages({ c, add }: { c: ContactDetail; add: (b: object) => Promise<bo
     e.preventDefault();
     // Today = now; an earlier date is stored as noon IST that day.
     const occurred_at = date === todayIST() ? undefined : `${date}T12:00:00+05:30`;
-    if (await add({ direction, text, occurred_at })) { setText(""); setDate(todayIST()); }
+    if (await add({ direction, text, occurred_at })) close();
   };
   return (
-    <div className="card space-y-3">
-      <h2 className="font-semibold">Messages <span className="text-sm font-normal text-stone-500">(optional)</span></h2>
-      <ul className="space-y-2">
-        {c.interactions.map(m => (
-          <li key={m.id} className={`rounded p-2 text-sm ${m.direction === "sent" ? "bg-stone-100" : "border-l-4 border-teal-500 bg-teal-50"}`}>
-            <div className="text-xs text-stone-500">
-              {m.direction === "sent" ? "Sent" : "Received"} · {fmtDate(m.occurred_at)} · logged by {m.logged_by_name}
-            </div>
-            <div className="whitespace-pre-wrap">{m.text}</div>
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={submit} className="space-y-2">
-        <textarea className="input" rows={3} placeholder="Paste what you sent or what they replied" value={text} onChange={e => setText(e.target.value)} required />
-        <div className="flex flex-wrap items-center gap-2">
-          <select className="input w-auto" value={direction} onChange={e => setDirection(e.target.value as "sent" | "received")}>
-            <option value="sent">I sent</option>
-            <option value="received">They replied</option>
-          </select>
-          <input type="date" className="input w-auto" value={date} max={todayIST()} onChange={e => setDate(e.target.value)} />
-          <button className="btn">Add to timeline</button>
-        </div>
-      </form>
-    </div>
+    <form onSubmit={submit} className="space-y-2 rounded-lg bg-stone-50 p-3">
+      <textarea className="input" rows={3} autoFocus placeholder="Paste what you sent or what they replied" value={text} onChange={e => setText(e.target.value)} required />
+      <div className="flex flex-wrap items-center gap-2">
+        <select className="input w-auto" value={direction} onChange={e => setDirection(e.target.value as "sent" | "received")}>
+          <option value="sent">I sent</option>
+          <option value="received">They replied</option>
+        </select>
+        <input type="date" className="input w-auto" value={date} max={todayIST()} onChange={e => setDate(e.target.value)} />
+        <button className="btn">Add</button>
+        <button type="button" className="btn-light" onClick={close}>Cancel</button>
+      </div>
+    </form>
   );
 }
 
 function Question({ text, yes, no, answer }: { text: React.ReactNode; yes: string; no: string; answer: (yes: boolean) => void }) {
   return (
-    <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
+    <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-sm">
       <p>{text}</p>
       <div className="flex flex-wrap gap-2">
         <button className="btn" onClick={() => answer(true)}>{yes}</button>

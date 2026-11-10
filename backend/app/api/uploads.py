@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,7 +8,7 @@ from ..models import Upload, User
 from ..schemas import ContactDetail, PersonIn, UploadOut
 from ..services import uploads as svc
 from ..services.contacts import ServiceError
-from .auth import current_user, staff
+from .auth import current_user, signed_in_users, staff
 
 router = APIRouter(prefix="/api/uploads")
 
@@ -45,8 +45,14 @@ def list_uploads(ids: str | None = None, user: User = Depends(current_user), db:
 
 
 @router.get("/{upload_id}/file")
-def upload_file(upload_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    path = svc.file_path(_visible_upload(db, upload_id, user))
+def upload_file(upload_id: int, request: Request, db: Session = Depends(get_db)):
+    # <img> tags can't say which tab's account they belong to, so any account signed in here may view it.
+    upload = db.get(Upload, upload_id)
+    allowed = [u for u in signed_in_users(request, db).values()
+               if upload and (u.role != "uploader" or upload.uploaded_by == u.id)]
+    if not allowed:
+        raise HTTPException(404, "Upload not found")
+    path = svc.file_path(upload)
     if not path.exists():
         raise HTTPException(404, "Screenshot file is missing")
     return FileResponse(path)

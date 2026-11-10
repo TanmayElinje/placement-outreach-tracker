@@ -31,10 +31,19 @@ export class ApiError extends Error {
 export let onUnauthorized = () => {};
 export const setOnUnauthorized = (fn: () => void) => { onUnauthorized = fn; };
 
+// Which signed-in account this tab uses (several can be signed in in one browser). sessionStorage is per tab.
+const TAB_KEY = "account";
+export function setTabAccount(id: number | null) {
+  try { id === null ? sessionStorage.removeItem(TAB_KEY) : sessionStorage.setItem(TAB_KEY, String(id)); } catch { /* private mode */ }
+}
+export function tabHeaders(): Record<string, string> {
+  try { const id = sessionStorage.getItem(TAB_KEY); return id ? { "X-Session-User": id } : {}; } catch { return {}; }
+}
+
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const res = await fetch("/api" + path, {
     method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    headers: { ...tabHeaders(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => null);

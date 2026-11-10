@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, ApiError, fmtDate, go, type ContactDetail, type Upload } from "./api";
+import { useEffect, useMemo, useState } from "react";
+import { api, ApiError, fmtDay, go, tabHeaders, todayIST, type ContactBrief, type ContactDetail, type Upload } from "./api";
 import { StatusBadge } from "./Contacts";
 import { Screenshot } from "./Screenshot";
 
@@ -7,11 +7,13 @@ import { Screenshot } from "./Screenshot";
 async function sendFiles(files: File[]): Promise<Upload[]> {
   const form = new FormData();
   files.forEach(f => form.append("files", f));
-  const res = await fetch("/api/uploads", { method: "POST", body: form });
+  const res = await fetch("/api/uploads", { method: "POST", body: form, headers: tabHeaders() });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(typeof data?.detail === "string" ? data.detail : "Upload failed", res.status, data);
   return data;
 }
+
+const images = (list: FileList | File[] | null) => Array.from(list ?? []).filter(f => f.type.startsWith("image/"));
 
 export function UploadPage({ staff }: { staff: boolean }) {
   const [files, setFiles] = useState<File[]>([]);
@@ -19,8 +21,18 @@ export function UploadPage({ staff }: { staff: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
+  const previews = useMemo(() => files.map(f => URL.createObjectURL(f)), [files]);
 
-  const add = (list: FileList | null) => list && setFiles([...files, ...Array.from(list).filter(f => f.type.startsWith("image/"))]);
+  // Ctrl+V a screenshot straight from the clipboard.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const pasted = images(Array.from(e.clipboardData?.files ?? []));
+      if (pasted.length) setFiles(prev => [...prev, ...pasted]);
+    };
+    addEventListener("paste", onPaste);
+    return () => removeEventListener("paste", onPaste);
+  }, []);
+
   const submit = async () => {
     setBusy(true); setError("");
     try {
@@ -33,41 +45,79 @@ export function UploadPage({ staff }: { staff: boolean }) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <label
         onDragOver={e => { e.preventDefault(); setOver(true); }}
         onDragLeave={() => setOver(false)}
-        onDrop={e => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
-        className={`block cursor-pointer rounded-lg border-2 border-dashed p-8 text-center ${over ? "border-teal-500 bg-teal-50" : "border-stone-300 bg-white"}`}>
-        <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={e => { add(e.target.files); e.target.value = ""; }} />
-        <p className="font-medium">Drop LinkedIn screenshots here</p>
-        <p className="text-sm text-stone-500">or tap to choose. Several at once is fine.</p>
+        onDrop={e => { e.preventDefault(); setOver(false); setFiles(prev => [...prev, ...images(e.dataTransfer.files)]); }}
+        className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${over
+          ? "border-teal-500 bg-teal-50" : "border-stone-300 bg-white hover:border-teal-500"}`}>
+        <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden"
+          onChange={e => { setFiles(prev => [...prev, ...images(e.target.files)]); e.target.value = ""; }} />
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-teal-50 text-teal-700">
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+        </span>
+        <span className="font-semibold text-stone-800">Drop LinkedIn screenshots here</span>
+        <span className="text-sm text-stone-500">or click to choose them. You can also paste one with Ctrl+V. Several at once is fine.</span>
       </label>
+
       {files.length > 0 && (
-        <div className="card space-y-2">
-          <ul className="text-sm">{files.map((f, i) => <li key={i}>{f.name}</li>)}</ul>
+        <div className="card space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {files.map((f, i) => (
+              <div key={i} className="relative">
+                <img src={previews[i]} alt={f.name} className="h-24 w-16 rounded-lg border border-stone-200 object-cover object-top" />
+                <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))}
+                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-stone-700 text-xs text-white hover:bg-rose-600">✕</button>
+              </div>
+            ))}
+          </div>
           <div className="flex gap-2">
-            <button className="btn" disabled={busy} onClick={submit}>{busy ? "Uploading…" : `Upload ${files.length} screenshot${files.length > 1 ? "s" : ""}`}</button>
+            <button className="btn" disabled={busy} onClick={submit}>
+              {busy ? "Uploading…" : `Upload ${files.length} screenshot${files.length > 1 ? "s" : ""}`}
+            </button>
             <button className="btn-light" onClick={() => setFiles([])}>Clear</button>
           </div>
         </div>
       )}
-      {error && <p className="rounded bg-rose-50 p-2 text-sm text-rose-700">{error}</p>}
-      {ids.length > 0 && <UploadList ids={ids} staff={staff} />}
+      {error && <p className="rounded-lg bg-rose-50 p-2.5 text-sm text-rose-700">{error}</p>}
+
+      {ids.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-semibold">Just uploaded</h2>
+            <a className="text-sm font-medium text-teal-700 hover:underline" href="#/uploads">{staff ? "All uploads" : "All my uploads"} →</a>
+          </div>
+          <UploadList ids={ids} staff={staff} />
+        </div>
+      )}
     </div>
   );
 }
 
 export function UploadsPage({ staff }: { staff: boolean }) {
-  return <UploadList staff={staff} filters />;
+  return <UploadList staff={staff} overview />;
 }
 
-type Filter = "all" | "pending" | "failed" | "done";
-const FILTERS: [Filter, string][] = [["all", "All"], ["pending", "Reading"], ["failed", "Needs attention"], ["done", "Done"]];
+// Where each person is, in three plain stages (plus screenshots that couldn't be read).
+type Stage = "all" | "new" | "progress" | "closed" | "attention";
+const stageOf = (c: ContactBrief): Stage => c.status === "New" ? "new" : c.status === "Closed" ? "closed" : "progress";
+const needsAttention = (u: Upload) => u.extraction_status === "failed" || (u.extraction_status === "done" && !u.contacts.length);
+const STAGES: [Stage, string][] = [["all", "All"], ["new", "Not contacted yet"], ["progress", "In progress"], ["closed", "Closed"], ["attention", "Couldn't read"]];
 
-function UploadList({ ids, staff, filters = false }: { ids?: number[]; staff: boolean; filters?: boolean }) {
+const dayKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+function dayLabel(key: string) {
+  const today = todayIST();
+  const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+  return key === today ? "Today" : key === yesterday ? "Yesterday" : fmtDay(key);
+}
+
+function UploadList({ ids, staff, overview = false }: { ids?: number[]; staff: boolean; overview?: boolean }) {
   const [rows, setRows] = useState<Upload[] | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [stage, setStage] = useState<Stage>("all");
   const query = ids ? `?ids=${ids.join(",")}` : "";
   const load = () => api<Upload[]>(`/uploads${query}`).then(setRows);
   useEffect(() => { load(); }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -82,84 +132,102 @@ function UploadList({ ids, staff, filters = false }: { ids?: number[]; staff: bo
 
   if (!rows) return null;
   if (!rows.length) return <p className="empty">No uploads yet.</p>;
-  const count = (f: Filter) => f === "all" ? rows.length : rows.filter(u => u.extraction_status === f).length;
-  const shown = filter === "all" ? rows : rows.filter(u => u.extraction_status === filter);
+
+  const people = rows.flatMap(u => u.contacts);
+  const count = (s: Stage) => s === "all" ? rows.length
+    : s === "attention" ? rows.filter(needsAttention).length
+    : people.filter(c => stageOf(c) === s).length;
+  const shown = stage === "all" ? rows
+    : stage === "attention" ? rows.filter(needsAttention)
+    : rows.filter(u => u.contacts.some(c => stageOf(c) === stage));
+
+  const days: [string, Upload[]][] = [];
+  for (const u of shown) {
+    const key = dayKey(u.created_at);
+    if (days.at(-1)?.[0] === key) days.at(-1)![1].push(u); else days.push([key, [u]]);
+  }
 
   return (
-    <div className="space-y-4">
-      {filters && (
-        <div className="flex flex-wrap gap-2">
-          {FILTERS.map(([f, label]) => (
-            <button key={f} onClick={() => setFilter(f)}
-              className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset transition-colors ${filter === f
-                ? "bg-teal-700 text-white ring-teal-700" : "bg-white text-stone-700 ring-stone-300 hover:ring-teal-600"}`}>
-              {label} <span className={filter === f ? "text-teal-100" : "text-stone-400"}>{count(f)}</span>
-            </button>
-          ))}
+    <div className="space-y-5">
+      {overview && (
+        <div className="space-y-3">
+          <p className="text-sm text-stone-600">
+            <b className="text-stone-900">{rows.length}</b> screenshot{rows.length !== 1 && "s"} → <b className="text-stone-900">{people.length}</b> {people.length === 1 ? "person" : "people"}:{" "}
+            {count("new")} not contacted yet, {count("progress")} in progress, {count("closed")} closed.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {STAGES.filter(([s]) => s !== "attention" || count("attention") > 0).map(([s, label]) => (
+              <button key={s} onClick={() => setStage(s)}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset transition-colors ${stage === s
+                  ? (s === "attention" ? "bg-rose-600 text-white ring-rose-600" : "bg-teal-700 text-white ring-teal-700")
+                  : "bg-white text-stone-700 ring-stone-300 hover:ring-teal-600"}`}>
+                {label} <span className={stage === s ? "opacity-75" : "text-stone-400"}>{count(s)}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
-      {shown.length
-        ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {shown.map(u => <UploadCard key={u.id} u={u} staff={staff} reload={load} />)}
+      {!days.length && <p className="empty">Nothing here.</p>}
+      {days.map(([key, list]) => (
+        <section key={key}>
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
+            {dayLabel(key)} <span className="font-normal normal-case tracking-normal">· {list.length} screenshot{list.length !== 1 && "s"}</span>
+          </h3>
+          <div className="divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
+            {list.map(u => <UploadRow key={u.id} u={u} staff={staff} reload={load} />)}
           </div>
-        : <p className="empty">Nothing here.</p>}
+        </section>
+      ))}
     </div>
   );
 }
 
-function StatePill({ u }: { u: Upload }) {
-  const [text, style] = {
-    pending: ["Reading…", "bg-white/95 text-stone-700"],
-    done: [u.contacts.length === 1 ? "1 person added" : `${u.contacts.length} people added`, "bg-teal-700 text-white"],
-    failed: ["Couldn't read", "bg-rose-600 text-white"],
-  }[u.extraction_status];
-  return (
-    <span className={`absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold shadow ${style}`}>
-      {u.extraction_status === "pending" && <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />}
-      {text}
-    </span>
-  );
-}
-
-function UploadCard({ u, staff, reload }: { u: Upload; staff: boolean; reload: () => void }) {
+function UploadRow({ u, staff, reload }: { u: Upload; staff: boolean; reload: () => void }) {
   const [adding, setAdding] = useState(false);
+  const failed = needsAttention(u);
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
-      {/* Top of the screenshot: where LinkedIn shows the name and headline. Click for the full image. */}
-      <div className="relative">
-        <Screenshot uploadId={u.id} className="block h-60 w-full overflow-hidden border-b border-stone-200 bg-stone-100"
-          imgClassName="h-full w-full object-cover object-[50%_18%] transition-transform duration-300 hover:scale-[1.02]" />
-        <StatePill u={u} />
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-4 text-sm">
-        <div className="text-xs text-stone-500">{fmtDate(u.created_at)}{staff && ` · ${u.uploaded_by_name}`}</div>
-        {u.extraction_status === "pending" && <p className="text-stone-600">{u.error ?? "Reading the screenshot…"}</p>}
-        {u.extraction_status === "failed" && (
-          <p className="text-rose-700">{u.error}. {staff ? "Add the people by hand." : "The officer will enter it by hand."}</p>
+    <div className={`flex flex-col gap-3 p-3 sm:flex-row sm:gap-5 sm:p-4 ${failed ? "bg-rose-50/40" : ""}`}>
+      {/* Wide crop of the part of the screenshot with the name and headline, so the reading can be checked
+          against the details next to it. Click for the whole image. */}
+      <Screenshot uploadId={u.id} className="group relative block shrink-0"
+        imgClassName="h-44 w-full rounded-lg border border-stone-200 bg-stone-100 object-cover object-[50%_20%] sm:w-72">
+        <span className="absolute bottom-2 right-2 rounded-md bg-stone-900/70 px-2 py-0.5 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+          Click for full screenshot
+        </span>
+      </Screenshot>
+      <div className="min-w-0 flex-1 space-y-2">
+        {u.extraction_status === "pending" && (
+          <p className="flex items-center gap-2 text-sm text-stone-600">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />{u.error ?? "Reading the screenshot…"}
+          </p>
         )}
-        {u.unclear && <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-amber-800">Unclear image: check the details.</p>}
-        {u.contacts.length > 0 && (
-          <ul className="divide-y divide-stone-100">
-            {u.contacts.map(c => (
-              <li key={c.id} className="flex items-start justify-between gap-2 py-2 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  {staff
-                    ? <a className="font-semibold text-teal-800 hover:underline" href={`#/contacts/${c.id}`}>{c.name}</a>
-                    : <span className="font-semibold">{c.name}</span>}
-                  <div className="truncate text-xs text-stone-500">{[c.designation, c.company.name].filter(Boolean).join(" @ ")}</div>
-                </div>
-                <StatusBadge c={c} />
-              </li>
-            ))}
-          </ul>
+        {failed && (
+          <p className="text-sm text-rose-700">
+            Couldn't read this screenshot{u.error ? ` (${u.error.replace(/\.$/, "")})` : ""}.{" "}
+            {staff ? "Add the people in it by hand." : "The officer will enter it by hand."}
+          </p>
         )}
-        {staff && (
-          <div className="mt-auto">
-            {adding
-              ? <AddPerson uploadId={u.id} done={() => { setAdding(false); reload(); }} cancel={() => setAdding(false)} />
-              : <button className="text-sm font-medium text-teal-700 hover:underline" onClick={() => setAdding(true)}>+ Add a person by hand</button>}
+        {u.contacts.map(c => (
+          <div key={c.id} className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {staff
+                ? <a className="font-semibold text-stone-900 hover:text-teal-700 hover:underline" href={`#/contacts/${c.id}`}>{c.name}</a>
+                : <div className="font-semibold text-stone-900">{c.name}</div>}
+              <div className="truncate text-sm text-stone-500" title={[c.designation, c.company.name].filter(Boolean).join(" @ ")}>
+                {[c.designation, c.company.name].filter(Boolean).join(" @ ")}
+              </div>
+            </div>
+            <div className="shrink-0"><StatusBadge c={c} /></div>
           </div>
-        )}
+        ))}
+        {u.unclear && <p className="text-xs font-medium text-amber-700">Unclear image: check the details.</p>}
+        <div className="flex flex-wrap items-center gap-x-3 text-xs text-stone-500">
+          <span>{timeOf(u.created_at)}{staff && ` · from ${u.uploaded_by_name}`}</span>
+          {staff && !adding && (
+            <button className="font-medium text-teal-700 hover:underline" onClick={() => setAdding(true)}>+ Add a person by hand</button>
+          )}
+        </div>
+        {adding && <AddPerson uploadId={u.id} done={() => { setAdding(false); reload(); }} cancel={() => setAdding(false)} />}
       </div>
     </div>
   );
@@ -180,13 +248,13 @@ function AddPerson({ uploadId, done, cancel }: { uploadId: number; done: () => v
   const field = (k: keyof typeof f, label: string, required = false) =>
     <input className="input" placeholder={label} value={f[k]} required={required} onChange={e => setF({ ...f, [k]: e.target.value })} />;
   return (
-    <form onSubmit={submit} className="space-y-2 rounded-lg bg-stone-50 p-3">
+    <form onSubmit={submit} className="grid gap-2 rounded-lg bg-stone-50 p-3 sm:grid-cols-3">
       {field("name", "Name", true)}{field("designation", "Designation")}{field("company", "Company", true)}
-      <div className="flex gap-2">
+      <div className="flex gap-2 sm:col-span-3">
         <button className="btn">Add</button>
         <button type="button" className="btn-light" onClick={cancel}>Cancel</button>
       </div>
-      {error && <p className="text-rose-600">{error}</p>}
+      {error && <p className="text-sm text-rose-600 sm:col-span-3">{error}</p>}
     </form>
   );
 }
