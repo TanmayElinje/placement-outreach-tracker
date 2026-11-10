@@ -110,6 +110,7 @@ class ContactOut(ContactBrief):
     auto_close_on: date | None
     nudge_count: int
     stale: bool
+    status_changed_at: datetime
 
 
 class UploadBrief(Orm):
@@ -152,6 +153,7 @@ class IdsIn(BaseModel):
 
 class TodayOut(BaseModel):
     due: list[ContactOut]
+    your_move: list[ContactOut]
     new: list[ContactOut]
 
 

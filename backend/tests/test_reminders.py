@@ -318,3 +318,28 @@ def test_api_today_nudge_follow_up_and_suggestions(db, officer, hod):
         assert client.get(f"/api/contacts/{b}").json()["status"] == "New"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_your_move_list(db, officer, clock):
+    connected = svc.create_contact(db, officer, "Connected one", "A")
+    replied = svc.create_contact(db, officer, "Replied one", "B")
+    offline = svc.create_contact(db, officer, "Offline one", "C")
+    scheduled = svc.create_contact(db, officer, "Scheduled", "D")
+    waiting = svc.create_contact(db, officer, "Messaged", "E")
+    clock.day(1)
+    svc.change_status(db, replied, "Replied", officer)
+    clock.day(2)
+    svc.change_status(db, offline, "Moved offline", officer, note="HR email")
+    clock.day(3)
+    svc.change_status(db, connected, "Connected", officer)
+    svc.change_status(db, scheduled, "Replied", officer)
+    svc.set_follow_up(db, scheduled, d(30))  # "after Diwali": not his move until then
+    svc.change_status(db, waiting, "Messaged", officer)  # their move: covered by the no-reply rule
+
+    lists = svc.today_lists(db)
+    assert [c.name for c in lists["your_move"]] == ["Replied one", "Offline one", "Connected one"]  # longest wait first
+    assert lists["new"] == []
+
+    clock.day(30)
+    lists = svc.today_lists(db)
+    assert "Scheduled" in [c.name for c in lists["due"]] and "Scheduled" not in [c.name for c in lists["your_move"]]

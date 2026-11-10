@@ -64,6 +64,10 @@ Data-model changes from CLAUDE.md: `contact_uploaders` became `contact_uploads (
 
 Data-model changes: `contacts` gained `status_changed_at`, `follow_up_on`, `last_message_at`, `nudge_count`, `next_reminder_on`, `auto_close_on` (CLAUDE.md's `next_reminder_at` is a date, `next_reminder_on`, since reminders are per day). `status_history.changed_by` can be empty, meaning the app made the change.
 
+## Today: "Your move"
+
+Besides **Follow-ups due** and **New contacts**, the Today page lists everyone in **Connected**, **Replied** or **Moved offline**: the statuses where the next step is the officer's, which the no-reply rule (Messaged only) doesn't cover. Each one shows what to do ("They replied. Your turn to respond.") and how long it has been waiting, oldest first; 7 days or more is shown in amber. A contact with its own "Follow up on" date is left out until that date comes, when it appears under Follow-ups due.
+
 ## What Phase 5 adds
 
 - **Dashboard** (everyone, including the HoD; it shows counts only, never names): counts of people **contacted** (moved to *Request sent* or *Messaged*), **replied** and **moved offline**, plus **closed by outcome**. Each person is counted once. The **Month** filter (an IST calendar month) shows what happened in that month; leave it empty for all time. **Contacts by status** and **pending connection requests** are always "right now".

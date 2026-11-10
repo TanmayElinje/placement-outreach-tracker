@@ -9,7 +9,7 @@ export type Contact = ContactBrief & {
   profile_url: string | null; offline_note: string | null; updated_at: string; search_url: string; search_name_url: string; google_url: string;
   duplicate_of: ContactBrief | null; suggested_company: Company | null;
   follow_up_on: string | null; next_reminder_on: string | null; auto_close_on: string | null;
-  nudge_count: number; stale: boolean;
+  nudge_count: number; stale: boolean; status_changed_at: string;
 };
 export type Interaction = { id: number; direction: "sent" | "received"; text: string; occurred_at: string; logged_by_name: string };
 export type History = { from_status: string | null; to_status: string; changed_at: string; changed_by_name: string | null };

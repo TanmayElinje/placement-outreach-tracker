@@ -336,12 +336,20 @@ def auto_close_due(db: Session) -> int:
     return len(due)
 
 
+# Statuses where the next step is the officer's, but no automatic reminder exists (SPEC §6 only covers Messaged).
+YOUR_MOVE = ("Connected", "Replied", "Moved offline")
+
+
 def today_lists(db: Session) -> dict[str, list[Contact]]:
-    """The officer's Today screen: follow-ups due today or overdue, and New contacts to process."""
+    """The officer's Today screen: follow-ups due today or overdue; contacts waiting on him (accepted but not
+    messaged, replied, talking offline), longest-waiting first; and New contacts to process.
+    A contact with its own "Follow up on" date isn't in "your move": it shows up under "due" on that date."""
     due = db.scalars(select(Contact).where(Contact.next_reminder_on <= today_ist())
                      .order_by(Contact.next_reminder_on, Contact.id)).all()
+    your_move = db.scalars(select(Contact).where(Contact.status.in_(YOUR_MOVE), Contact.follow_up_on.is_(None))
+                           .order_by(Contact.status_changed_at, Contact.id)).all()
     new = db.scalars(select(Contact).where(Contact.status == "New").order_by(Contact.created_at)).all()
-    return {"due": list(due), "new": list(new)}
+    return {"due": list(due), "your_move": list(your_move), "new": list(new)}
 
 
 # ---- Company-wide suggestions (SPEC §7): the app suggests, the officer confirms ----

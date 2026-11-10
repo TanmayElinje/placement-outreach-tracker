@@ -47,7 +47,7 @@ export default function App() {
 
   // Title + one plain sentence for each top-level page (detail pages have their own heading).
   const titles: Record<string, [string, string]> = {
-    today: ["Today", "Follow-ups that are due, and new contacts waiting to be processed."],
+    today: ["Today", "What needs doing: follow-ups due, people waiting on you, and new contacts."],
     contacts: ["Contacts", "Everyone being reached out to. Click a name to open it."],
     companies: ["Companies", "Each company and how many of its people are in the tracker."],
     upload: ["Upload screenshots", "Send LinkedIn screenshots. The people in them are added automatically."],
