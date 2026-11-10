@@ -30,13 +30,13 @@ export function ContactPage({ id }: { id: number }) {
     }
   };
 
-  if (!c) return error ? <p className="text-rose-600">{error.msg}</p> : null;
+  if (!c) return error ? <p className="text-red-600">{error.msg}</p> : null;
 
   return (
     <div className="space-y-4">
-      <a href="#/contacts" className="text-sm font-medium text-teal-700 hover:underline">← Contacts</a>
+      <a href="#/contacts" className="text-sm font-medium text-violet-700 hover:underline">← Contacts</a>
       {error && (
-        <p className="sticky top-0 z-10 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-sm text-rose-700">
+        <p className="sticky top-0 z-10 rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-700">
           {error.msg}{" "}
           {error.existingId && <a className="link" href={`#/contacts/${error.existingId}`}>Open that contact</a>}
         </p>
@@ -98,12 +98,12 @@ function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<b
         {first && (
           <div className="shrink-0">
             <Screenshot uploadId={first.id} className="block"
-              imgClassName="h-28 w-20 rounded-lg border border-stone-200 bg-stone-100 object-cover object-[50%_18%] sm:h-32 sm:w-24" />
+              imgClassName="h-28 w-20 rounded-lg border border-zinc-200 bg-zinc-100 object-cover object-[50%_18%] sm:h-32 sm:w-24" />
             {c.uploads.length > 1 && (
               <div className="mt-1 flex gap-1">
                 {c.uploads.slice(1).map(u => (
                   <Screenshot key={u.id} uploadId={u.id} className="block"
-                    imgClassName="h-10 w-7 rounded border border-stone-200 object-cover object-top" />
+                    imgClassName="h-10 w-7 rounded border border-zinc-200 object-cover object-top" />
                 ))}
               </div>
             )}
@@ -115,15 +115,15 @@ function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<b
               <h1 className="text-2xl font-bold tracking-tight">{c.name}</h1>
               <StatusBadge c={c} />
             </div>
-            {!editing && <button className="text-sm font-medium text-teal-700 hover:underline" onClick={() => setEditing(true)}>Edit details</button>}
+            {!editing && <button className="text-sm font-medium text-violet-700 hover:underline" onClick={() => setEditing(true)}>Edit details</button>}
           </div>
-          <p className="mt-0.5 text-stone-600">
+          <p className="mt-0.5 text-zinc-600">
             {c.designation && <>{c.designation} @ </>}
-            <a className="font-medium text-stone-800 hover:text-teal-700 hover:underline" href={`#/companies/${c.company.id}`}
+            <a className="font-medium text-zinc-800 hover:text-violet-700 hover:underline" href={`#/companies/${c.company.id}`}
               title={`Everyone at ${c.company.name}`}>{c.company.name}</a>
           </p>
           {c.uploads.length > 0 && (
-            <p className="mt-1 text-xs text-stone-500">
+            <p className="mt-1 text-xs text-zinc-500">
               From a screenshot by {c.uploaded_by.join(", ")} · {fmtDate(first.created_at)}
               {c.uploads.some(u => u.unclear) && <span className="ml-1.5 font-medium text-amber-700">· Image was unclear, check the details</span>}
             </p>
@@ -134,11 +134,11 @@ function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<b
       {editing ? (
         <EditDetails c={c} save={save} close={() => setEditing(false)} />
       ) : (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-stone-100 pt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-zinc-100 pt-4">
           {c.profile_url ? (
             <>
               <a className="btn" href={c.profile_url} target="_blank" rel="noreferrer">Open LinkedIn profile ↗</a>
-              <span className="text-xs text-stone-500">Wrong person? Search again:{" "}
+              <span className="text-xs text-zinc-500">Wrong person? Search again:{" "}
                 <a className="link" href={c.search_url} target="_blank" rel="noreferrer">LinkedIn</a>{" · "}
                 <a className="link" href={c.search_name_url} target="_blank" rel="noreferrer">name only</a>{" · "}
                 <a className="link" href={c.google_url} target="_blank" rel="noreferrer">Google</a>
@@ -148,7 +148,7 @@ function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<b
             <>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <a className="btn" href={c.search_url} target="_blank" rel="noreferrer">Search on LinkedIn ↗</a>
-                <span className="text-xs text-stone-500">or try{" "}
+                <span className="text-xs text-zinc-500">or try{" "}
                   <a className="link" href={c.search_name_url} target="_blank" rel="noreferrer">name only</a>{" · "}
                   <a className="link" href={c.google_url} target="_blank" rel="noreferrer">Google</a>
                 </span>
@@ -169,12 +169,12 @@ function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<b
 function EditDetails({ c, save, close }: { c: ContactDetail; save: (f: object) => Promise<boolean>; close: () => void }) {
   const [f, setF] = useState({ name: c.name, designation: c.designation, company: c.company.name, profile_url: c.profile_url ?? "" });
   const field = (k: keyof typeof f, label: string, placeholder = "") => (
-    <label className="block text-sm font-medium text-stone-600">{label}
+    <label className="block text-sm font-medium text-zinc-600">{label}
       <input className="input mt-1" value={f[k]} placeholder={placeholder} onChange={e => setF({ ...f, [k]: e.target.value })} />
     </label>
   );
   return (
-    <form className="mt-4 space-y-3 border-t border-stone-100 pt-4"
+    <form className="mt-4 space-y-3 border-t border-zinc-100 pt-4"
       onSubmit={async e => { e.preventDefault(); if (await save(f)) close(); }}>
       <div className="grid gap-3 sm:grid-cols-2">
         {field("name", "Name")}
@@ -214,46 +214,46 @@ function StatusCard({ c, change, nudge, setDate }: {
           {STATUSES.map(s => (
             <button key={s} onClick={() => pick(s)}
               className={`rounded-full px-3 py-1.5 text-sm transition-colors ${s === c.status
-                ? "bg-teal-700 font-semibold text-white"
-                : "bg-stone-100 text-stone-700 hover:bg-teal-50 hover:text-teal-800"}`}>
+                ? "bg-violet-700 font-semibold text-white"
+                : "bg-zinc-100 text-zinc-700 hover:bg-violet-50 hover:text-violet-800"}`}>
               {s}
             </button>
           ))}
         </div>
         {asking === "Closed" && (
-          <div className="mt-3 rounded-lg bg-stone-50 p-3">
+          <div className="mt-3 rounded-lg bg-zinc-50 p-3">
             <p className="mb-2 text-sm font-medium">How did it end?</p>
             <div className="flex flex-wrap gap-1.5">
               {OUTCOMES.map(o => (
                 <button key={o} className="btn-light py-1.5" onClick={async () => { if (await change({ status: "Closed", outcome: o })) setAsking(null); }}>{o}</button>
               ))}
-              <button className="px-2 text-sm text-stone-500 hover:underline" onClick={() => setAsking(null)}>Cancel</button>
+              <button className="px-2 text-sm text-zinc-500 hover:underline" onClick={() => setAsking(null)}>Cancel</button>
             </div>
           </div>
         )}
         {asking === "Moved offline" && (
-          <form className="mt-3 flex gap-2 rounded-lg bg-stone-50 p-3"
+          <form className="mt-3 flex gap-2 rounded-lg bg-zinc-50 p-3"
             onSubmit={async e => { e.preventDefault(); if (await change({ status: "Moved offline", note })) setAsking(null); }}>
             <input className="input" autoFocus placeholder='Short note, e.g. "Shared HR email"' value={note} onChange={e => setNote(e.target.value)} />
             <button className="btn">Save</button>
           </form>
         )}
-        {c.offline_note && !asking && <p className="mt-3 text-sm text-stone-600"><span className="font-medium">Offline note:</span> {c.offline_note}</p>}
+        {c.offline_note && !asking && <p className="mt-3 text-sm text-zinc-600"><span className="font-medium">Offline note:</span> {c.offline_note}</p>}
       </div>
 
-      <div className="space-y-3 border-t border-stone-100 pt-4 text-sm">
+      <div className="space-y-3 border-t border-zinc-100 pt-4 text-sm">
         <h2 className="font-semibold">Follow-up</h2>
-        <p className="text-stone-700">{reminder}</p>
+        <p className="text-zinc-700">{reminder}</p>
         {c.status === "Messaged" && (
           <div className="flex items-center gap-3">
             <button className="btn-light" disabled={c.nudge_count >= 2} onClick={nudge}>Nudged</button>
-            <span className="text-stone-500">{c.nudge_count} of 2 nudges used</span>
+            <span className="text-zinc-500">{c.nudge_count} of 2 nudges used</span>
           </div>
         )}
-        <label className="flex flex-wrap items-center gap-2 text-stone-700">Follow up on
+        <label className="flex flex-wrap items-center gap-2 text-zinc-700">Follow up on
           <input type="date" className="input w-auto" min={todayIST()} value={c.follow_up_on ?? ""}
             onChange={e => setDate(e.target.value || null)} />
-          {c.follow_up_on && <button type="button" className="text-teal-700 hover:underline" onClick={() => setDate(null)}>Clear</button>}
+          {c.follow_up_on && <button type="button" className="text-violet-700 hover:underline" onClick={() => setDate(null)}>Clear</button>}
         </label>
       </div>
     </div>
@@ -268,18 +268,18 @@ function Activity({ c, add }: { c: ContactDetail; add: (b: object) => Promise<bo
     ["messages", "Messages", c.interactions.length], ["history", "History", c.history.length]];
   return (
     <div className="card lg:col-start-1 lg:row-start-1">
-      <div className="mb-4 flex items-center justify-between gap-2 border-b border-stone-100">
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-zinc-100">
         <div className="flex gap-4">
           {tabs.map(([key, label, n]) => (
             <button key={key} onClick={() => setTab(key)}
               className={`-mb-px border-b-2 pb-2 text-sm font-semibold ${tab === key
-                ? "border-teal-700 text-teal-800" : "border-transparent text-stone-500 hover:text-stone-800"}`}>
-              {label} <span className="font-normal text-stone-400">{n}</span>
+                ? "border-violet-700 text-violet-800" : "border-transparent text-zinc-500 hover:text-zinc-800"}`}>
+              {label} <span className="font-normal text-zinc-400">{n}</span>
             </button>
           ))}
         </div>
         {tab === "messages" && !logging &&
-          <button className="pb-2 text-sm font-medium text-teal-700 hover:underline" onClick={() => setLogging(true)}>+ Log a message</button>}
+          <button className="pb-2 text-sm font-medium text-violet-700 hover:underline" onClick={() => setLogging(true)}>+ Log a message</button>}
       </div>
 
       {tab === "messages" ? (
@@ -288,8 +288,8 @@ function Activity({ c, add }: { c: ContactDetail; add: (b: object) => Promise<bo
           {c.interactions.length ? (
             <ul className="space-y-2">
               {c.interactions.slice().reverse().map(m => (
-                <li key={m.id} className={`rounded-lg p-3 text-sm ${m.direction === "sent" ? "bg-stone-100" : "border-l-4 border-teal-500 bg-teal-50"}`}>
-                  <div className="mb-0.5 text-xs text-stone-500">
+                <li key={m.id} className={`rounded-lg p-3 text-sm ${m.direction === "sent" ? "bg-zinc-100" : "border-l-4 border-violet-500 bg-violet-50"}`}>
+                  <div className="mb-0.5 text-xs text-zinc-500">
                     {m.direction === "sent" ? "Sent" : "Received"} · {fmtDate(m.occurred_at)} · logged by {m.logged_by_name}
                   </div>
                   <div className="whitespace-pre-wrap">{m.text}</div>
@@ -299,12 +299,12 @@ function Activity({ c, add }: { c: ContactDetail; add: (b: object) => Promise<bo
           ) : !logging && <p className="empty">No messages logged. This is optional; status changes are enough.</p>}
         </div>
       ) : (
-        <ol className="relative space-y-3 border-l-2 border-stone-200 pl-4 text-sm">
+        <ol className="relative space-y-3 border-l-2 border-zinc-200 pl-4 text-sm">
           {c.history.slice().reverse().map((h, i) => (
             <li key={i} className="relative">
-              <span className="absolute -left-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-teal-600" />
+              <span className="absolute -left-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-violet-600" />
               <div>{h.from_status ? <>{h.from_status} → </> : "Added as "}<b>{h.to_status}</b></div>
-              <div className="text-xs text-stone-500">{fmtDate(h.changed_at)} · {h.changed_by_name ? `by ${h.changed_by_name}` : "automatically"}</div>
+              <div className="text-xs text-zinc-500">{fmtDate(h.changed_at)} · {h.changed_by_name ? `by ${h.changed_by_name}` : "automatically"}</div>
             </li>
           ))}
         </ol>
@@ -324,7 +324,7 @@ function LogMessage({ add, close }: { add: (b: object) => Promise<boolean>; clos
     if (await add({ direction, text, occurred_at })) close();
   };
   return (
-    <form onSubmit={submit} className="space-y-2 rounded-lg bg-stone-50 p-3">
+    <form onSubmit={submit} className="space-y-2 rounded-lg bg-zinc-50 p-3">
       <textarea className="input" rows={3} autoFocus placeholder="Paste what you sent or what they replied" value={text} onChange={e => setText(e.target.value)} required />
       <div className="flex flex-wrap items-center gap-2">
         <select className="input w-auto" value={direction} onChange={e => setDirection(e.target.value as "sent" | "received")}>

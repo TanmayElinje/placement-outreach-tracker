@@ -98,13 +98,13 @@ export default function App() {
     return (
       <a key={key} href={`#/${key}`} aria-current={active ? "page" : undefined}
         className={mobile
-          ? `rounded-full px-3 py-1.5 text-sm ${active ? "bg-white font-semibold text-teal-900" : "text-teal-100"}`
+          ? `rounded-full px-3 py-1.5 text-sm ${active ? "bg-white font-semibold text-violet-900" : "text-violet-100"}`
           : `block rounded-lg border-l-4 px-3 py-2 text-sm ${active
-              ? "border-amber-400 bg-teal-800 font-semibold text-white"
-              : "border-transparent text-teal-100 hover:bg-teal-800/60 hover:text-white"}`}>
+              ? "border-pink-400 bg-white/15 font-semibold text-white"
+              : "border-transparent text-violet-100 hover:bg-white/10 hover:text-white"}`}>
         {label}
         {key === "today" && todayCount > 0 &&
-          <span className="ml-2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-semibold text-teal-950">{todayCount}</span>}
+          <span className="ml-2 rounded-full bg-pink-500 px-2 py-0.5 text-xs font-semibold text-white">{todayCount}</span>}
       </a>
     );
   };
@@ -113,35 +113,35 @@ export default function App() {
     <>{banner}
     <div className="min-h-screen md:flex">
       {/* Desktop: sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col bg-teal-900 text-teal-50 md:flex md:sticky md:top-0 md:h-screen">
+      <aside className="hidden w-60 shrink-0 flex-col bg-linear-to-b from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:flex md:sticky md:top-0 md:h-screen">
         <Brand />
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {groups.map(([title, links]) => (
             <div key={title}>
-              <div className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-teal-300/80">{title}</div>
+              <div className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-violet-300/80">{title}</div>
               <div className="space-y-0.5">{links.map(l => navLink(l))}</div>
             </div>
           ))}
         </nav>
-        <div className="border-t border-teal-800 p-4 text-sm">
+        <div className="border-t border-white/15 p-4 text-sm">
           <div className="font-semibold text-white">{user.name}</div>
-          <div className="mb-3 text-teal-300">{roleLabel}</div>
-          <button className="w-full rounded-lg border border-teal-700 px-3 py-1.5 text-teal-100 hover:bg-teal-800" onClick={logout}>
+          <div className="mb-3 text-violet-300">{roleLabel}</div>
+          <button className="w-full rounded-lg border border-white/25 px-3 py-1.5 text-violet-100 hover:bg-white/10" onClick={logout}>
             Log out
           </button>
-          <button className="mt-2 w-full text-xs text-teal-300 hover:text-white hover:underline" onClick={() => setSwitching(true)}>
+          <button className="mt-2 w-full text-xs text-violet-300 hover:text-white hover:underline" onClick={() => setSwitching(true)}>
             Use another account in this tab
           </button>
         </div>
       </aside>
 
       {/* Phones: top bar + sideways-scrolling menu */}
-      <div className="bg-teal-900 text-teal-50 md:hidden">
+      <div className="bg-linear-to-r from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:hidden">
         <div className="flex items-center justify-between px-4 pt-3">
           <Brand compact />
           <div className="flex items-center gap-2">
-            <button className="text-xs text-teal-300 underline" onClick={() => setSwitching(true)}>Switch</button>
-            <button className="rounded-lg border border-teal-700 px-3 py-1 text-sm text-teal-100" onClick={logout}>Log out</button>
+            <button className="text-xs text-violet-300 underline" onClick={() => setSwitching(true)}>Switch</button>
+            <button className="rounded-lg border border-white/25 px-3 py-1 text-sm text-violet-100" onClick={logout}>Log out</button>
           </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto whitespace-nowrap px-3 py-3">
@@ -153,8 +153,8 @@ export default function App() {
         <div className="mx-auto max-w-6xl">
           {header && (
             <div className="mb-6">
-              <h1 className="text-2xl font-bold tracking-tight">{header[0]}</h1>
-              <p className="mt-1 text-sm text-stone-500">{header[1]}</p>
+              <h1 className="text-2xl font-bold tracking-tight text-violet-950">{header[0]}</h1>
+              <p className="mt-1 text-sm text-zinc-500">{header[1]}</p>
             </div>
           )}
           {page}
@@ -168,10 +168,10 @@ export default function App() {
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`flex items-center gap-3 ${compact ? "" : "px-5 pb-2 pt-6"}`}>
-      <div className="grid h-9 w-9 place-items-center rounded-lg bg-amber-400 text-sm font-extrabold text-teal-950">OT</div>
+      <div className="grid h-9 w-9 place-items-center rounded-lg bg-linear-to-br from-pink-500 to-violet-600 text-sm font-extrabold text-white">OT</div>
       <div className="leading-tight">
         <div className="font-bold text-white">Outreach Tracker</div>
-        {!compact && <div className="text-xs text-teal-300">C-DAC Mumbai · Placements</div>}
+        {!compact && <div className="text-xs text-violet-300">C-DAC Mumbai · Placements</div>}
       </div>
     </div>
   );
@@ -187,27 +187,27 @@ function Login({ onLogin, onCancel }: { onLogin: (u: User) => void; onCancel?: (
     catch (err: any) { setError(err.message); }
   };
   return (
-    <div className="grid min-h-screen place-items-center bg-teal-900 px-4">
+    <div className="grid min-h-screen place-items-center bg-linear-to-br from-violet-950 via-violet-900 to-fuchsia-900 px-4">
     <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-xl sm:p-8">
       <div className="flex items-center gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-lg bg-amber-400 font-extrabold text-teal-950">OT</div>
+        <div className="grid h-10 w-10 place-items-center rounded-lg bg-linear-to-br from-pink-500 to-violet-600 font-extrabold text-white">OT</div>
         <div>
           <h1 className="text-lg font-bold">Outreach Tracker</h1>
-          <p className="text-xs text-stone-500">C-DAC Mumbai · PGCP-AI placements</p>
+          <p className="text-xs text-zinc-500">C-DAC Mumbai · PGCP-AI placements</p>
         </div>
       </div>
-      <label className="block text-sm font-medium text-stone-700">Username
+      <label className="block text-sm font-medium text-zinc-700">Username
         <input className="input" value={username} onChange={e => setUsername(e.target.value)} autoFocus autoComplete="username" />
       </label>
-      <label className="block text-sm font-medium text-stone-700">Password
+      <label className="block text-sm font-medium text-zinc-700">Password
         <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
       </label>
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
       <button className="btn w-full">Log in</button>
       {onCancel && (
-        <p className="text-center text-xs text-stone-500">
+        <p className="text-center text-xs text-zinc-500">
           Your other account stays signed in.{" "}
-          <button type="button" className="font-medium text-teal-700 hover:underline" onClick={onCancel}>Go back</button>
+          <button type="button" className="font-medium text-violet-700 hover:underline" onClick={onCancel}>Go back</button>
         </p>
       )}
     </form>

@@ -51,16 +51,16 @@ export function UploadPage({ staff }: { staff: boolean }) {
         onDragLeave={() => setOver(false)}
         onDrop={e => { e.preventDefault(); setOver(false); setFiles(prev => [...prev, ...images(e.dataTransfer.files)]); }}
         className={`flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${over
-          ? "border-teal-500 bg-teal-50" : "border-stone-300 bg-white hover:border-teal-500"}`}>
+          ? "border-violet-500 bg-violet-50" : "border-zinc-300 bg-white hover:border-violet-500"}`}>
         <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden"
           onChange={e => { setFiles(prev => [...prev, ...images(e.target.files)]); e.target.value = ""; }} />
-        <span className="grid h-12 w-12 place-items-center rounded-full bg-teal-50 text-teal-700">
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-violet-50 text-violet-700">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
           </svg>
         </span>
-        <span className="font-semibold text-stone-800">Drop LinkedIn screenshots here</span>
-        <span className="text-sm text-stone-500">or click to choose them. You can also paste one with Ctrl+V. Several at once is fine.</span>
+        <span className="font-semibold text-zinc-800">Drop LinkedIn screenshots here</span>
+        <span className="text-sm text-zinc-500">or click to choose them. You can also paste one with Ctrl+V. Several at once is fine.</span>
       </label>
 
       {files.length > 0 && (
@@ -68,9 +68,9 @@ export function UploadPage({ staff }: { staff: boolean }) {
           <div className="flex flex-wrap gap-2">
             {files.map((f, i) => (
               <div key={i} className="relative">
-                <img src={previews[i]} alt={f.name} className="h-24 w-16 rounded-lg border border-stone-200 object-cover object-top" />
+                <img src={previews[i]} alt={f.name} className="h-24 w-16 rounded-lg border border-zinc-200 object-cover object-top" />
                 <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles(files.filter((_, j) => j !== i))}
-                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-stone-700 text-xs text-white hover:bg-rose-600">✕</button>
+                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-zinc-700 text-xs text-white hover:bg-red-600">✕</button>
               </div>
             ))}
           </div>
@@ -82,13 +82,13 @@ export function UploadPage({ staff }: { staff: boolean }) {
           </div>
         </div>
       )}
-      {error && <p className="rounded-lg bg-rose-50 p-2.5 text-sm text-rose-700">{error}</p>}
+      {error && <p className="rounded-lg bg-red-50 p-2.5 text-sm text-red-700">{error}</p>}
 
       {ids.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-baseline justify-between">
             <h2 className="font-semibold">Just uploaded</h2>
-            <a className="text-sm font-medium text-teal-700 hover:underline" href="#/uploads">{staff ? "All uploads" : "All my uploads"} →</a>
+            <a className="text-sm font-medium text-violet-700 hover:underline" href="#/uploads">{staff ? "All uploads" : "All my uploads"} →</a>
           </div>
           <UploadList ids={ids} staff={staff} />
         </div>
@@ -151,17 +151,17 @@ function UploadList({ ids, staff, overview = false }: { ids?: number[]; staff: b
     <div className="space-y-5">
       {overview && (
         <div className="space-y-3">
-          <p className="text-sm text-stone-600">
-            <b className="text-stone-900">{rows.length}</b> screenshot{rows.length !== 1 && "s"} → <b className="text-stone-900">{people.length}</b> {people.length === 1 ? "person" : "people"}:{" "}
+          <p className="text-sm text-zinc-600">
+            <b className="text-violet-950">{rows.length}</b> screenshot{rows.length !== 1 && "s"} → <b className="text-violet-950">{people.length}</b> {people.length === 1 ? "person" : "people"}:{" "}
             {count("new")} not contacted yet, {count("progress")} in progress, {count("closed")} closed.
           </p>
           <div className="flex flex-wrap gap-2">
             {STAGES.filter(([s]) => s !== "attention" || count("attention") > 0).map(([s, label]) => (
               <button key={s} onClick={() => setStage(s)}
                 className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset transition-colors ${stage === s
-                  ? (s === "attention" ? "bg-rose-600 text-white ring-rose-600" : "bg-teal-700 text-white ring-teal-700")
-                  : "bg-white text-stone-700 ring-stone-300 hover:ring-teal-600"}`}>
-                {label} <span className={stage === s ? "opacity-75" : "text-stone-400"}>{count(s)}</span>
+                  ? (s === "attention" ? "bg-red-600 text-white ring-red-600" : "bg-violet-700 text-white ring-violet-700")
+                  : "bg-white text-zinc-700 ring-zinc-300 hover:ring-violet-600"}`}>
+                {label} <span className={stage === s ? "opacity-75" : "text-zinc-400"}>{count(s)}</span>
               </button>
             ))}
           </div>
@@ -170,10 +170,10 @@ function UploadList({ ids, staff, overview = false }: { ids?: number[]; staff: b
       {!days.length && <p className="empty">Nothing here.</p>}
       {days.map(([key, list]) => (
         <section key={key}>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
             {dayLabel(key)} <span className="font-normal normal-case tracking-normal">· {list.length} screenshot{list.length !== 1 && "s"}</span>
           </h3>
-          <div className="divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
+          <div className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
             {list.map(u => <UploadRow key={u.id} u={u} staff={staff} reload={load} />)}
           </div>
         </section>
@@ -186,23 +186,23 @@ function UploadRow({ u, staff, reload }: { u: Upload; staff: boolean; reload: ()
   const [adding, setAdding] = useState(false);
   const failed = needsAttention(u);
   return (
-    <div className={`flex flex-col gap-3 p-3 sm:flex-row sm:gap-5 sm:p-4 ${failed ? "bg-rose-50/40" : ""}`}>
+    <div className={`flex flex-col gap-3 p-3 sm:flex-row sm:gap-5 sm:p-4 ${failed ? "bg-red-50/40" : ""}`}>
       {/* Wide crop of the part of the screenshot with the name and headline, so the reading can be checked
           against the details next to it. Click for the whole image. */}
       <Screenshot uploadId={u.id} className="group relative block shrink-0"
-        imgClassName="h-44 w-full rounded-lg border border-stone-200 bg-stone-100 object-cover object-[50%_20%] sm:w-72">
-        <span className="absolute bottom-2 right-2 rounded-md bg-stone-900/70 px-2 py-0.5 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+        imgClassName="h-44 w-full rounded-lg border border-zinc-200 bg-zinc-100 object-cover object-[50%_20%] sm:w-72">
+        <span className="absolute bottom-2 right-2 rounded-md bg-zinc-900/70 px-2 py-0.5 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
           Click for full screenshot
         </span>
       </Screenshot>
       <div className="min-w-0 flex-1 space-y-2">
         {u.extraction_status === "pending" && (
-          <p className="flex items-center gap-2 text-sm text-stone-600">
+          <p className="flex items-center gap-2 text-sm text-zinc-600">
             <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />{u.error ?? "Reading the screenshot…"}
           </p>
         )}
         {failed && (
-          <p className="text-sm text-rose-700">
+          <p className="text-sm text-red-700">
             Couldn't read this screenshot{u.error ? ` (${u.error.replace(/\.$/, "")})` : ""}.{" "}
             {staff ? "Add the people in it by hand." : "The officer will enter it by hand."}
           </p>
@@ -211,9 +211,9 @@ function UploadRow({ u, staff, reload }: { u: Upload; staff: boolean; reload: ()
           <div key={c.id} className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {staff
-                ? <a className="font-semibold text-stone-900 hover:text-teal-700 hover:underline" href={`#/contacts/${c.id}`}>{c.name}</a>
-                : <div className="font-semibold text-stone-900">{c.name}</div>}
-              <div className="truncate text-sm text-stone-500" title={[c.designation, c.company.name].filter(Boolean).join(" @ ")}>
+                ? <a className="font-semibold text-violet-950 hover:text-violet-700 hover:underline" href={`#/contacts/${c.id}`}>{c.name}</a>
+                : <div className="font-semibold text-violet-950">{c.name}</div>}
+              <div className="truncate text-sm text-zinc-500" title={[c.designation, c.company.name].filter(Boolean).join(" @ ")}>
                 {[c.designation, c.company.name].filter(Boolean).join(" @ ")}
               </div>
             </div>
@@ -221,10 +221,10 @@ function UploadRow({ u, staff, reload }: { u: Upload; staff: boolean; reload: ()
           </div>
         ))}
         {u.unclear && <p className="text-xs font-medium text-amber-700">Unclear image: check the details.</p>}
-        <div className="flex flex-wrap items-center gap-x-3 text-xs text-stone-500">
+        <div className="flex flex-wrap items-center gap-x-3 text-xs text-zinc-500">
           <span>{timeOf(u.created_at)}{staff && ` · from ${u.uploaded_by_name}`}</span>
           {staff && !adding && (
-            <button className="font-medium text-teal-700 hover:underline" onClick={() => setAdding(true)}>+ Add a person by hand</button>
+            <button className="font-medium text-violet-700 hover:underline" onClick={() => setAdding(true)}>+ Add a person by hand</button>
           )}
         </div>
         {adding && <AddPerson uploadId={u.id} done={() => { setAdding(false); reload(); }} cancel={() => setAdding(false)} />}
@@ -248,13 +248,13 @@ function AddPerson({ uploadId, done, cancel }: { uploadId: number; done: () => v
   const field = (k: keyof typeof f, label: string, required = false) =>
     <input className="input" placeholder={label} value={f[k]} required={required} onChange={e => setF({ ...f, [k]: e.target.value })} />;
   return (
-    <form onSubmit={submit} className="grid gap-2 rounded-lg bg-stone-50 p-3 sm:grid-cols-3">
+    <form onSubmit={submit} className="grid gap-2 rounded-lg bg-zinc-50 p-3 sm:grid-cols-3">
       {field("name", "Name", true)}{field("designation", "Designation")}{field("company", "Company", true)}
       <div className="flex gap-2 sm:col-span-3">
         <button className="btn">Add</button>
         <button type="button" className="btn-light" onClick={cancel}>Cancel</button>
       </div>
-      {error && <p className="text-sm text-rose-600 sm:col-span-3">{error}</p>}
+      {error && <p className="text-sm text-red-600 sm:col-span-3">{error}</p>}
     </form>
   );
 }

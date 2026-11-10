@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import { api, fmtDate, go, STATUSES, todayIST, type CompanyRow, type Contact, type ContactDetail } from "./api";
 
 
-// Muted colours by stage: grey = not started, teal = in progress, amber = needs care, stone = paused/finished.
+// Muted colours by stage: grey = not started, violet = in progress, pink = they replied, amber = needs care, stone = paused/finished.
 const STATUS_STYLE: Record<string, string> = {
-  "New": "bg-stone-100 text-stone-700 ring-stone-300",
-  "Request sent": "bg-teal-50 text-teal-800 ring-teal-200",
-  "Connected": "bg-teal-50 text-teal-800 ring-teal-200",
-  "Messaged": "bg-teal-100 text-teal-900 ring-teal-300",
-  "Replied": "bg-teal-700 text-white ring-teal-700",
+  "New": "bg-zinc-100 text-zinc-700 ring-zinc-300",
+  "Request sent": "bg-violet-50 text-violet-800 ring-violet-200",
+  "Connected": "bg-violet-50 text-violet-800 ring-violet-200",
+  "Messaged": "bg-violet-100 text-violet-900 ring-violet-300",
+  "Replied": "bg-pink-600 text-white ring-pink-600",
   "Moved offline": "bg-amber-100 text-amber-900 ring-amber-300",
-  "On hold": "bg-stone-200 text-stone-700 ring-stone-300",
-  "Closed": "bg-white text-stone-600 ring-stone-300",
+  "On hold": "bg-zinc-200 text-zinc-700 ring-zinc-300",
+  "Closed": "bg-white text-zinc-600 ring-zinc-300",
 };
 
 export function StatusBadge({ c }: { c: Pick<Contact, "status" | "closed_outcome"> }) {
@@ -25,24 +25,24 @@ export function StatusBadge({ c }: { c: Pick<Contact, "status" | "closed_outcome
 export function ContactTable({ rows }: { rows: Contact[] }) {
   if (!rows.length) return <p className="empty">No contacts here.</p>;
   return (
-    <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
+    <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
       <table className="w-full text-sm">
-        <thead className="bg-stone-50 text-left text-stone-600">
+        <thead className="bg-zinc-50 text-left text-zinc-600">
           <tr><th className="p-2">Name</th><th className="hidden p-2 sm:table-cell">Designation</th><th className="p-2">Company</th>
             <th className="p-2">Status</th><th className="hidden p-2 sm:table-cell">Updated</th></tr>
         </thead>
         <tbody>
           {rows.map(c => (
-            <tr key={c.id} className="cursor-pointer border-t border-stone-100 hover:bg-teal-50" onClick={() => go(`/contacts/${c.id}`)}>
+            <tr key={c.id} className="cursor-pointer border-t border-zinc-100 hover:bg-violet-50" onClick={() => go(`/contacts/${c.id}`)}>
               <td className="p-2 font-medium"><a href={`#/contacts/${c.id}`}>{c.name}</a></td>
               <td className="hidden p-2 sm:table-cell">{c.designation}</td>
               <td className="p-2">{c.company.name}</td>
               <td className="p-2">
                 <StatusBadge c={c} />
-                {c.stale && <span className="ml-1 rounded bg-stone-200 px-1.5 py-0.5 text-xs text-stone-700">Stale</span>}
+                {c.stale && <span className="ml-1 rounded bg-zinc-200 px-1.5 py-0.5 text-xs text-zinc-700">Stale</span>}
                 {(c.duplicate_of || c.suggested_company) && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">Check</span>}
               </td>
-              <td className="hidden whitespace-nowrap p-2 text-stone-500 sm:table-cell">{fmtDate(c.updated_at)}</td>
+              <td className="hidden whitespace-nowrap p-2 text-zinc-500 sm:table-cell">{fmtDate(c.updated_at)}</td>
             </tr>
           ))}
         </tbody>
@@ -124,7 +124,7 @@ function AddContact({ companies }: { companies: CompanyRow[] }) {
       <input className="input" placeholder="Company" value={form.company} onChange={set("company")} list="companies" required />
       <datalist id="companies">{companies.map(c => <option key={c.id} value={c.name} />)}</datalist>
       <button className="btn">Add</button>
-      {error && <p className="text-sm text-rose-600 sm:col-span-4">{error}</p>}
+      {error && <p className="text-sm text-red-600 sm:col-span-4">{error}</p>}
     </form>
   );
 }

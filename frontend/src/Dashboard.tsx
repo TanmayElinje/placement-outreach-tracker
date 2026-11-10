@@ -9,9 +9,9 @@ type Numbers = {
 function Tile({ label, value, hint }: { label: string; value: number; hint?: string }) {
   return (
     <div className="card">
-      <div className="text-sm text-stone-600">{label}</div>
-      <div className="text-3xl font-semibold">{value}</div>
-      {hint && <div className="text-xs text-stone-500">{hint}</div>}
+      <div className="text-sm text-zinc-600">{label}</div>
+      <div className="text-3xl font-bold text-violet-900">{value}</div>
+      {hint && <div className="text-xs text-zinc-500">{hint}</div>}
     </div>
   );
 }
@@ -23,9 +23,9 @@ function Counts({ title, rows }: { title: string; rows: Record<string, number> }
       <table className="w-full text-sm">
         <tbody>
           {Object.entries(rows).map(([k, v]) => (
-            <tr key={k} className="border-t border-stone-100">
+            <tr key={k} className="border-t border-zinc-100">
               <td className="py-1.5">{k}</td>
-              <td className={`py-1.5 text-right tabular-nums ${v ? "font-medium" : "text-stone-400"}`}>{v}</td>
+              <td className={`py-1.5 text-right tabular-nums ${v ? "font-medium" : "text-zinc-400"}`}>{v}</td>
             </tr>
           ))}
         </tbody>
@@ -51,7 +51,7 @@ export function Dashboard() {
         </label>
         {month && <button className="btn-light" onClick={() => setMonth("")}>All time</button>}
       </div>
-      <p className="text-sm text-stone-600">Showing {period}. Counts are people, each counted once.</p>
+      <p className="text-sm text-zinc-600">Showing {period}. Counts are people, each counted once.</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label="Contacted" value={n.contacted} hint="Request sent or messaged" />
         <Tile label="Replied" value={n.replied} />

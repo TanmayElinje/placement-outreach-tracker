@@ -14,9 +14,9 @@ export function Screenshot({ uploadId, className = "", imgClassName = "", childr
         {children}
       </button>
       <dialog ref={dialog} onClick={e => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto max-h-[92vh] max-w-[94vw] overflow-visible bg-transparent p-0 backdrop:bg-stone-950/75">
+        className="m-auto max-h-[92vh] max-w-[94vw] overflow-visible bg-transparent p-0 backdrop:bg-zinc-950/75">
         <button type="button" onClick={() => dialog.current?.close()} aria-label="Close"
-          className="absolute -top-3 -right-3 grid h-9 w-9 place-items-center rounded-full bg-white text-lg font-bold text-stone-700 shadow-lg hover:text-teal-800">
+          className="absolute -top-3 -right-3 grid h-9 w-9 place-items-center rounded-full bg-white text-lg font-bold text-zinc-700 shadow-lg hover:text-violet-800">
           ✕
         </button>
         <img src={src} alt="Screenshot" className="max-h-[90vh] max-w-[92vw] rounded-lg bg-white object-contain shadow-2xl" />

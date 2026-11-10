@@ -30,19 +30,19 @@ export function Admin() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-stone-600">
+      <p className="text-sm text-zinc-600">
         Only the admin can add or delete accounts and change passwords. If someone forgets their password, set a new one here
         and tell them. Accounts with uploads or activity can't be deleted; untick Active to stop them logging in.
       </p>
-      {error && <p className="rounded bg-rose-50 p-2 text-sm text-rose-700">{error}</p>}
-      <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
+      {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-stone-50 text-left text-stone-600">
+          <thead className="bg-zinc-50 text-left text-zinc-600">
             <tr><th className="p-2">Name</th><th className="p-2">Username</th><th className="p-2">Role</th><th className="p-2">Active</th><th /></tr>
           </thead>
           <tbody>
             {users.map(u => (
-              <tr key={u.id} className="border-t border-stone-100">
+              <tr key={u.id} className="border-t border-zinc-100">
                 <td className="p-2">{u.name}</td>
                 <td className="p-2">{u.username}</td>
                 <td className="p-2">
@@ -53,7 +53,7 @@ export function Admin() {
                 <td className="p-2"><input type="checkbox" checked={u.is_active} onChange={e => patch(u, { is_active: e.target.checked })} /></td>
                 <td className="whitespace-nowrap p-2 text-right">
                   <button className="btn-light" onClick={() => resetPassword(u)}>Change password</button>{" "}
-                  <button className="btn-light text-rose-700" onClick={() => remove(u)}>Delete</button>
+                  <button className="btn-light text-red-700" onClick={() => remove(u)}>Delete</button>
                 </td>
               </tr>
             ))}
