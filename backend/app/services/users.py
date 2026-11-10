@@ -6,7 +6,7 @@ import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import ROLES, User, now
+from ..models import ROLES, Interaction, StatusHistory, Upload, User, now
 from .contacts import ServiceError
 
 JWT_SECRET = os.environ.get("JWT_SECRET", "dev-only-change-me")
@@ -53,8 +53,10 @@ def create_user(db: Session, name: str, username: str, password: str, role: str)
     return user
 
 
-def update_user(db: Session, user: User, fields: dict) -> User:
-    """Admin edits: name, role, is_active, password (reset)."""
+def update_user(db: Session, user: User, fields: dict, by: User | None = None) -> User:
+    """Admin edits: name, role, is_active, password (reset). Passwords only change here, through the admin."""
+    if by and user.id == by.id and (fields.get("is_active") is False or fields.get("role") not in (None, "admin")):
+        raise ServiceError("You can't turn off or demote your own admin account")
     if "role" in fields and fields["role"] not in ROLES:
         raise ServiceError(f"Unknown role: {fields['role']}")
     if fields.get("password"):
@@ -66,6 +68,19 @@ def update_user(db: Session, user: User, fields: dict) -> User:
             setattr(user, key, fields[key])
     db.commit()
     return user
+
+
+def delete_user(db: Session, user: User, by: User):
+    """Only accounts with no work in the tracker can be deleted, so history keeps its names."""
+    if user.id == by.id:
+        raise ServiceError("You can't delete your own account")
+    for model, col in ((Upload, Upload.uploaded_by), (Interaction, Interaction.logged_by),
+                       (StatusHistory, StatusHistory.changed_by)):
+        if db.scalar(select(col).where(col == user.id).limit(1)):
+            raise ServiceError(f"{user.name} has uploads or activity in the tracker, so the account can't be deleted. "
+                               "Untick Active instead: they won't be able to log in.")
+    db.delete(user)
+    db.commit()
 
 
 def seed_admin(db: Session):

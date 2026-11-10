@@ -40,12 +40,22 @@ export function tabHeaders(): Record<string, string> {
   try { const id = sessionStorage.getItem(TAB_KEY); return id ? { "X-Session-User": id } : {}; } catch { return {}; }
 }
 
+// App shows a "can't reach the server" banner on this event, so no page is left blank without a word.
+const serverTrouble = (down: boolean) => dispatchEvent(new CustomEvent("server-trouble", { detail: down }));
+
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  const res = await fetch("/api" + path, {
-    method,
-    headers: { ...tabHeaders(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch("/api" + path, {
+      method,
+      headers: { ...tabHeaders(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    serverTrouble(true);
+    throw new ApiError("Can't reach the server", 0, null);
+  }
+  serverTrouble(res.status >= 500);
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && path !== "/auth/login") onUnauthorized();

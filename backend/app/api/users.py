@@ -6,7 +6,7 @@ from ..db import get_db
 from ..models import User
 from ..schemas import UserIn, UserOut, UserPatch
 from ..services import users as svc
-from .auth import admin_only
+from .auth import admin_only, current_user
 
 router = APIRouter(prefix="/api/users", dependencies=[Depends(admin_only)])
 
@@ -29,5 +29,11 @@ def _user(db: Session, user_id: int) -> User:
 
 
 @router.patch("/{user_id}", response_model=UserOut)
-def update_user(user_id: int, body: UserPatch, db: Session = Depends(get_db)):
-    return svc.update_user(db, _user(db, user_id), body.model_dump(exclude_unset=True))
+def update_user(user_id: int, body: UserPatch, db: Session = Depends(get_db), me: User = Depends(current_user)):
+    return svc.update_user(db, _user(db, user_id), body.model_dump(exclude_unset=True), me)
+
+
+@router.delete("/{user_id}")
+def delete_user(user_id: int, db: Session = Depends(get_db), me: User = Depends(current_user)):
+    svc.delete_user(db, _user(db, user_id), me)
+    return {"ok": True}

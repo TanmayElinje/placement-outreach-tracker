@@ -37,11 +37,11 @@ class Company(Base):
 class Contact(Base):
     __tablename__ = "contacts"
     id: Mapped[int] = mapped_column(primary_key=True)
-    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
     name: Mapped[str] = mapped_column(String(200))
     designation: Mapped[str] = mapped_column(String(300), default="")
     profile_url: Mapped[str | None] = mapped_column(String(500), unique=True, nullable=True)
-    status: Mapped[str] = mapped_column(String(30), default="New")
+    status: Mapped[str] = mapped_column(String(30), default="New", index=True)
     closed_outcome: Mapped[str | None] = mapped_column(String(60), nullable=True)
     offline_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -49,7 +49,7 @@ class Contact(Base):
     status_changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Reminders (SPEC §6). follow_up_on is the officer's manual date; the rest is worked out by
     # services.contacts.refresh_reminders() and only stored so lists/queries are simple.
-    follow_up_on: Mapped[date | None] = mapped_column(nullable=True)
+    follow_up_on: Mapped[date | None] = mapped_column(nullable=True, index=True)
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     nudge_count: Mapped[int] = mapped_column(default=0, server_default="0")
     next_reminder_on: Mapped[date | None] = mapped_column(nullable=True, index=True)
@@ -145,7 +145,7 @@ class StatusHistory(Base):
     from_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
     to_status: Mapped[str] = mapped_column(String(30))
     changed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)  # None = the app
-    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
     changer: Mapped[User | None] = relationship()
 
     @property

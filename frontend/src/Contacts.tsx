@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, fmtDate, go, STATUSES, type CompanyRow, type Contact, type ContactDetail } from "./api";
+import { api, fmtDate, go, STATUSES, todayIST, type CompanyRow, type Contact, type ContactDetail } from "./api";
 
 
 // Muted colours by stage: grey = not started, teal = in progress, amber = needs care, stone = paused/finished.
@@ -86,12 +86,26 @@ export function Contacts() {
         <label className="flex items-center gap-1 text-sm" title="Connection requests sent more than 21 days ago">
           <input type="checkbox" checked={stale} onChange={e => setStale(e.target.checked)} /> Stale requests
         </label>
-        <button className="btn ml-auto" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add contact"}</button>
+        <button className="btn-light ml-auto" disabled={!rows?.length} onClick={() => rows && downloadCsv(rows)}>Download CSV</button>
+        <button className="btn" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add contact"}</button>
       </div>
       {adding && <AddContact companies={companies} />}
       {rows && <ContactTable rows={rows} />}
     </div>
   );
+}
+
+// The contacts currently shown, as a spreadsheet file. Built in the browser, so no server work.
+function downloadCsv(rows: Contact[]) {
+  const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [["Name", "Designation", "Company", "Status", "Outcome", "LinkedIn", "Updated"],
+    ...rows.map(c => [c.name, c.designation, c.company.name, c.status, c.closed_outcome, c.profile_url, fmtDate(c.updated_at)])];
+  const a = document.createElement("a");
+  // BOM so Excel reads the names as UTF-8.
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  a.download = `contacts-${todayIST()}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 function AddContact({ companies }: { companies: CompanyRow[] }) {

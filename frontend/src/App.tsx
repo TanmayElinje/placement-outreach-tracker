@@ -25,13 +25,32 @@ export default function App() {
   const [switching, setSwitching] = useState(false); // showing the login form to add another account
   const signIn = (u: User) => { setTabAccount(u.id); setUser(u); setSwitching(false); };
   const [section, id] = useRoute();
+  const [trouble, setTrouble] = useState(false); // server unreachable or erroring
+  const [todayCount, setTodayCount] = useState(0);
 
   useEffect(() => {
     setOnUnauthorized(() => setUser(null));
-    api<User>("/auth/me").then(signIn, () => setUser(null));
+    const onTrouble = (e: Event) => setTrouble((e as CustomEvent<boolean>).detail);
+    addEventListener("server-trouble", onTrouble);
+    api<User>("/auth/me").then(signIn, e => setUser(e.status === 0 || e.status >= 500 ? undefined : null));
+    return () => removeEventListener("server-trouble", onTrouble);
   }, []);
 
-  if (user === undefined) return null;
+  // Number next to "Today" in the menu; refreshed whenever the page changes.
+  const isStaff = !!user && user.role !== "uploader";
+  useEffect(() => {
+    if (isStaff) api<{ due: unknown[]; your_move: unknown[]; new: unknown[] }>("/today")
+      .then(t => setTodayCount(t.due.length + t.your_move.length + t.new.length), () => {});
+  }, [isStaff, section, id]);
+
+  const banner = trouble && (
+    <div className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900">
+      Can't reach the server right now. Your last changes may not be saved.
+      <button className="font-semibold underline" onClick={() => location.reload()}>Try again</button>
+    </div>
+  );
+
+  if (user === undefined) return banner || null;
   if (!user) return <Login onLogin={signIn} />;
   if (switching) return <Login onLogin={signIn} onCancel={() => setSwitching(false)} />;
 
@@ -84,11 +103,14 @@ export default function App() {
               ? "border-amber-400 bg-teal-800 font-semibold text-white"
               : "border-transparent text-teal-100 hover:bg-teal-800/60 hover:text-white"}`}>
         {label}
+        {key === "today" && todayCount > 0 &&
+          <span className="ml-2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-semibold text-teal-950">{todayCount}</span>}
       </a>
     );
   };
 
   return (
+    <>{banner}
     <div className="min-h-screen md:flex">
       {/* Desktop: sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col bg-teal-900 text-teal-50 md:flex md:sticky md:top-0 md:h-screen">
@@ -139,6 +161,7 @@ export default function App() {
         </div>
       </main>
     </div>
+    </>
   );
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Role, type User } from "./api";
 
-const ROLES: [Role, string][] = [["officer", "Officer"], ["uploader", "Uploader"], ["admin", "Admin"]];
+const ROLES: [Role, string][] = [["officer", "Placement officer"], ["uploader", "Uploader (HoD)"], ["admin", "Admin (owner)"]];
 
 export function Admin() {
   const [users, setUsers] = useState<User[]>([]);
@@ -14,6 +14,9 @@ export function Admin() {
     try { await fn(); await load(); return true; } catch (e: any) { setError(e.message); return false; }
   };
   const patch = (u: User, body: object) => call(() => api(`/users/${u.id}`, "PATCH", body));
+  const remove = (u: User) => {
+    if (confirm(`Delete ${u.name}'s account? This can't be undone.`)) call(() => api(`/users/${u.id}`, "DELETE"));
+  };
   const resetPassword = (u: User) => {
     const password = prompt(`New password for ${u.name} (at least 8 characters)`);
     if (password) patch(u, { password });
@@ -27,6 +30,10 @@ export function Admin() {
 
   return (
     <div className="space-y-4">
+      <p className="text-sm text-stone-600">
+        Only the admin can add or delete accounts and change passwords. If someone forgets their password, set a new one here
+        and tell them. Accounts with uploads or activity can't be deleted; untick Active to stop them logging in.
+      </p>
       {error && <p className="rounded bg-rose-50 p-2 text-sm text-rose-700">{error}</p>}
       <div className="overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table className="w-full text-sm">
@@ -44,7 +51,10 @@ export function Admin() {
                   </select>
                 </td>
                 <td className="p-2"><input type="checkbox" checked={u.is_active} onChange={e => patch(u, { is_active: e.target.checked })} /></td>
-                <td className="p-2"><button className="btn-light" onClick={() => resetPassword(u)}>Reset password</button></td>
+                <td className="whitespace-nowrap p-2 text-right">
+                  <button className="btn-light" onClick={() => resetPassword(u)}>Change password</button>{" "}
+                  <button className="btn-light text-rose-700" onClick={() => remove(u)}>Delete</button>
+                </td>
               </tr>
             ))}
           </tbody>

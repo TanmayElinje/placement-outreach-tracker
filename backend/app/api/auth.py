@@ -1,8 +1,10 @@
+from datetime import datetime, timedelta
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import User
+from ..models import User, now
 from ..schemas import LoginIn, UserOut
 from ..services import users
 
@@ -52,12 +54,24 @@ def _set(response: Response, name: str, value: str):
     response.set_cookie(name, value, httponly=True, samesite="lax", max_age=users.TOKEN_DAYS * 86400)
 
 
+# Too many wrong passwords for a username -> that username is locked for a while.
+# ponytail: in memory, so a backend restart clears it and it assumes one backend process (true for this app).
+MAX_FAILS, LOCK_FOR = 10, timedelta(minutes=15)
+_fails: dict[str, tuple[int, datetime]] = {}  # username -> (wrong tries in a row, time of the last one)
+
+
 @router.post("/login", response_model=UserOut)
 def login(body: LoginIn, response: Response, db: Session = Depends(get_db)):
     """Adds this account to the browser; anyone else already signed in stays signed in."""
+    key = body.username.strip().lower()
+    count, last = _fails.get(key, (0, now()))
+    if count >= MAX_FAILS and now() - last < LOCK_FOR:
+        raise HTTPException(429, "Too many wrong passwords. Try again in 15 minutes.")
     user = users.authenticate(db, body.username, body.password)
     if not user:
+        _fails[key] = (count % MAX_FAILS + 1, now())  # after a lock runs out, counting starts again
         raise HTTPException(401, "Wrong username or password")
+    _fails.pop(key, None)
     _set(response, f"{PREFIX}{user.id}", users.make_token(user))
     _set(response, LAST, str(user.id))
     response.delete_cookie("session")  # the old single-account cookie

@@ -13,7 +13,7 @@ Needs: a small always-on Linux VM with Docker (Compose v2), on the office networ
 3. On the Ollama host: `ollama pull qwen2.5vl:7b`.
 4. `docker compose up -d --build`. Database migrations run automatically when the backend starts.
 5. Open `http://<server>:8080` from a laptop on the office network or VPN, and log in as the admin.
-6. **Admin** page: add the placement officer (role *Officer*) and the HoD (role *Uploader*).
+6. **Users** page: add the placement officer (role *Placement officer*) and the HoD (role *Uploader (HoD)*). See **Accounts** below.
 7. Set up daily backups (see **Backups** below).
 
 Updating later: copy the new code over and run `docker compose up -d --build`.
@@ -24,7 +24,7 @@ Updating later: copy the new code over and run `docker compose up -d --build`.
 |---|---|
 | `POSTGRES_PASSWORD` | Database password (used by both Postgres and the backend) |
 | `JWT_SECRET` | Signs login cookies. Long random string. Changing it logs everyone out. |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | First admin, created on startup if that username doesn't exist yet. Changing the password here later does nothing; use Admin → Reset password. |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | First admin, created on startup if that username doesn't exist yet. Changing the password here later does nothing; use Users → Change password. |
 | `WEB_PORT` | Port for the web app (default 8080) |
 | `OLLAMA_BASE_URL` | Ollama server with a vision model, e.g. `http://<param-shavak-host>:11434`. For Ollama on the same Windows/Mac machine as Docker: `http://host.docker.internal:11434` |
 | `OLLAMA_MODEL` | Vision model name (default `qwen2.5vl:7b`; pull it on the Ollama host with `ollama pull qwen2.5vl:7b`) |
@@ -67,6 +67,23 @@ Data-model changes: `contacts` gained `status_changed_at`, `follow_up_on`, `last
 ## Today: "Your move"
 
 Besides **Follow-ups due** and **New contacts**, the Today page lists everyone in **Connected**, **Replied** or **Moved offline**: the statuses where the next step is the officer's, which the no-reply rule (Messaged only) doesn't cover. Each one shows what to do ("They replied. Your turn to respond.") and how long it has been waiting, oldest first; 7 days or more is shown in amber. A contact with its own "Follow up on" date is left out until that date comes, when it appears under Follow-ups due.
+
+## Accounts
+
+Three accounts: the **admin** (the platform's owner), the **placement officer** and the **HoD**.
+
+- Only the admin adds or deletes accounts and changes passwords (**Users** page). Nobody changes their own password; if someone forgets theirs, the admin sets a new one and tells them.
+- An account with uploads, messages or status changes can't be deleted, so the history keeps its names. Untick **Active** instead: that person can no longer log in.
+- The admin can't turn off, demote or delete their own account, so the platform always has an owner.
+- **10 wrong passwords in a row** for a username lock it for 15 minutes (even with the right password). The count is kept in the backend's memory, so restarting the backend clears it.
+
+## Smaller additions
+
+- **Today** in the menu shows how many items are on the Today page.
+- **Download CSV** on Contacts saves the contacts currently shown (after search and filters) as a spreadsheet that opens in Excel.
+- If the server can't be reached or has an error, an amber bar at the top says so, with **Try again**, instead of a blank page.
+- Migration `0006` adds database indexes on the columns Today, Contacts and the Dashboard filter by.
+- GitHub runs the backend tests and the frontend type check on every push (`.github/workflows/tests.yml`; see the **Actions** tab on GitHub).
 
 ## What Phase 5 adds
 
