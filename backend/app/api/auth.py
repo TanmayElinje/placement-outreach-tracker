@@ -40,7 +40,7 @@ def tab_user(request: Request, db: Session = Depends(get_db), x_session_user: st
 
 def current_user(response: Response, user: User = Depends(tab_user),
                  x_background: str | None = Header(None)) -> User:
-    # Still active: another 10 minutes. Automatic page refreshes (X-Background) don't count as activity.
+    # Still active: another 30 minutes. Automatic page refreshes (X-Background) don't count as activity.
     if not x_background:
         _set(response, f"{PREFIX}{user.id}", users.make_token(user))
     return user

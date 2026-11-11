@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, useLive, fmtDate, go, STATUSES, todayIST, type CompanyRow, type Contact, type ContactDetail } from "./api";
+import { api, useLive, useStored, rememberList, ago, fmtDate, go, STATUSES, todayIST, type OpenedFrom, type CompanyRow, type Contact, type ContactDetail } from "./api";
 
 
 // Muted colours by stage: grey = not started, violet = in progress, pink = they replied, amber = needs care, stone = paused/finished.
@@ -16,25 +16,38 @@ const STATUS_STYLE: Record<string, string> = {
 
 export function StatusBadge({ c }: { c: Pick<Contact, "status" | "closed_outcome"> }) {
   return (
-    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${STATUS_STYLE[c.status] ?? STATUS_STYLE.New}`}>
+    <span className={`inline-block rounded-lg px-2.5 py-0.5 sm:rounded-full sm:whitespace-nowrap text-xs font-semibold ring-1 ring-inset ${STATUS_STYLE[c.status] ?? STATUS_STYLE.New}`}>
       {c.status}{c.closed_outcome ? ` – ${c.closed_outcome}` : ""}
     </span>
   );
 }
 
-export function ContactTable({ rows }: { rows: Contact[] }) {
+/** `from` names the list for the contact page's Back/Next (its ids default to these rows).
+ *  `selected`/`toggle`: show a tick box on New contacts, for marking several at once. */
+export function ContactTable({ rows, from, selected, toggle }: {
+  rows: Contact[]; from: Omit<OpenedFrom, "ids"> & { ids?: number[] };
+  selected?: number[]; toggle?: (id: number) => void;
+}) {
   if (!rows.length) return <p className="empty">No contacts here.</p>;
+  const open = (id: number) => { rememberList({ ...from, ids: from.ids ?? rows.map(r => r.id) }); go(`/contacts/${id}`); };
   return (
     <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
       <table className="w-full text-sm">
         <thead className="bg-zinc-50 text-left text-zinc-600">
-          <tr><th className="p-2">Name</th><th className="hidden p-2 sm:table-cell">Designation</th><th className="p-2">Company</th>
+          <tr>{toggle && <th className="w-8 p-2" />}<th className="p-2">Name</th><th className="hidden p-2 sm:table-cell">Designation</th><th className="p-2">Company</th>
             <th className="p-2">Status</th><th className="hidden p-2 sm:table-cell">Updated</th></tr>
         </thead>
         <tbody>
           {rows.map(c => (
-            <tr key={c.id} className="cursor-pointer border-t border-zinc-100 hover:bg-violet-50" onClick={() => go(`/contacts/${c.id}`)}>
-              <td className="p-2 font-medium"><a href={`#/contacts/${c.id}`}>{c.name}</a></td>
+            <tr key={c.id} className={`cursor-pointer border-t border-zinc-100 hover:bg-violet-50 ${selected?.includes(c.id) ? "bg-violet-50" : ""}`}
+              onClick={() => open(c.id)}>
+              {toggle && (
+                <td className="p-2" onClick={e => e.stopPropagation()}>
+                  {c.status === "New" && <input type="checkbox" aria-label={`Select ${c.name}`} checked={selected?.includes(c.id) ?? false}
+                    onChange={() => toggle(c.id)} className="h-4 w-4" />}
+                </td>
+              )}
+              <td className="p-2 font-medium"><a href={`#/contacts/${c.id}`} onClick={e => { e.preventDefault(); }}>{c.name}</a></td>
               <td className="hidden p-2 sm:table-cell">{c.designation}</td>
               <td className="p-2">{c.company.name}</td>
               <td className="p-2">
@@ -42,7 +55,7 @@ export function ContactTable({ rows }: { rows: Contact[] }) {
                 {c.stale && <span className="ml-1 rounded bg-zinc-200 px-1.5 py-0.5 text-xs text-zinc-700">Stale</span>}
                 {(c.duplicate_of || c.suggested_company) && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">Check</span>}
               </td>
-              <td className="hidden whitespace-nowrap p-2 text-zinc-500 sm:table-cell">{fmtDate(c.updated_at)}</td>
+              <td className="hidden whitespace-nowrap p-2 text-zinc-500 sm:table-cell" title={fmtDate(c.updated_at)}>{ago(c.updated_at)}</td>
             </tr>
           ))}
         </tbody>
@@ -52,10 +65,13 @@ export function ContactTable({ rows }: { rows: Contact[] }) {
 }
 
 export function Contacts({ readOnly = false }: { readOnly?: boolean }) {
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [companyId, setCompanyId] = useState("");
-  const [stale, setStale] = useState(false);
+  // Remembered in this tab, so going back from a contact keeps the search and filters.
+  const [q, setQ] = useStored("contacts.q", "");
+  const [status, setStatus] = useStored("contacts.status", "");
+  const [companyId, setCompanyId] = useStored("contacts.company", "");
+  const [stale, setStale] = useStored("contacts.stale", false);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [marking, setMarking] = useState(false);
   const [rows, setRows] = useState<Contact[] | null>(null);
   const [companies, setCompanies] = useState<CompanyRow[]>([]);
   const [adding, setAdding] = useState(false);
@@ -92,7 +108,23 @@ export function Contacts({ readOnly = false }: { readOnly?: boolean }) {
         {!readOnly && <button className="btn" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add contact"}</button>}
       </div>
       {adding && <AddContact companies={companies} />}
-      {rows && <ContactTable rows={rows} />}
+      {selected.length > 0 && (
+        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-3 rounded-xl bg-violet-950 px-4 py-2.5 text-sm text-white shadow-lg">
+          <span>{selected.length} selected</span>
+          <button className="rounded-lg bg-white px-3 py-1.5 font-semibold text-violet-900 disabled:opacity-60" disabled={marking}
+            onClick={async () => {
+              setMarking(true);
+              for (const id of selected) await api(`/contacts/${id}/status`, "POST", { status: "Request sent" }).catch(() => {});
+              setMarking(false); setSelected([]); fetchRows();
+            }}>
+            {marking ? "Marking…" : "Mark Request sent"}
+          </button>
+          <button className="text-violet-200 hover:text-white hover:underline" onClick={() => setSelected([])}>Clear</button>
+        </div>
+      )}
+      {rows && <ContactTable rows={rows} from={{ label: "Contacts", back: "#/contacts" }}
+        selected={readOnly ? undefined : selected}
+        toggle={readOnly ? undefined : id => setSelected(selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id])} />}
     </div>
   );
 }

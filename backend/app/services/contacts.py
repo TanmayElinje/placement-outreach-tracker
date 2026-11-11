@@ -219,7 +219,10 @@ def update_contact(db: Session, contact: Contact, fields: dict) -> Contact:
     if "designation" in fields:
         contact.designation = fields["designation"].strip()
     if "company" in fields:
+        old = contact.company
         contact.company = get_or_create_company(db, fields["company"])
+        if old.id != contact.company.id:
+            _delete_company_if_empty(db, old)  # e.g. a misread name the officer just corrected
     db.commit()
     return contact
 

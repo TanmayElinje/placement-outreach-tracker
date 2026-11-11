@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 export type Role = "admin" | "officer" | "uploader";
 export type User = { id: number; name: string; username: string; role: Role; is_active: boolean };
@@ -46,7 +46,7 @@ export function tabHeaders(): Record<string, string> {
 const serverTrouble = (down: boolean) => dispatchEvent(new CustomEvent("server-trouble", { detail: down }));
 
 // True while useLive's timer is calling a page's load(); those requests tell the server not to count them as
-// activity, so an open but untouched tab still gets logged out after 10 minutes.
+// activity, so an open but untouched tab still gets logged out after 30 minutes.
 let background = false;
 
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -64,12 +64,44 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
   }
   serverTrouble(res.status >= 500);
   const data = await res.json().catch(() => null);
+  // App shows a short "Saved" note after any change (not for logins or plain reads).
+  if (res.ok && method !== "GET" && !path.startsWith("/auth")) dispatchEvent(new Event("saved"));
   if (!res.ok) {
     if (res.status === 401 && path !== "/auth/login") onUnauthorized();
     const detail = data?.detail;
     throw new ApiError(typeof detail === "string" ? detail : "Something went wrong", res.status, data);
   }
   return data as T;
+}
+
+/** useState that survives leaving the page and coming back in this tab (e.g. Contacts filters). */
+export function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try { const s = sessionStorage.getItem(key); return s === null ? initial : JSON.parse(s); } catch { return initial; }
+  });
+  const set = (v: T) => { setValue(v); try { sessionStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } };
+  return [value, set];
+}
+
+/** The list a contact was opened from (Today, Contacts, a company), so its page can offer Back and Next. */
+export type OpenedFrom = { label: string; back: string; ids: number[] };
+export function rememberList(from: OpenedFrom) {
+  try { sessionStorage.setItem("openedFrom", JSON.stringify(from)); } catch { /* private mode */ }
+}
+export function openedFrom(): OpenedFrom | null {
+  try { return JSON.parse(sessionStorage.getItem("openedFrom") ?? "null"); } catch { return null; }
+}
+
+/** "just now", "5 min ago", "3 hours ago", "yesterday", "4 days ago", then the date. */
+export function ago(iso: string) {
+  const mins = Math.floor((Date.now() - Date.parse(iso)) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return days === 1 ? "yesterday" : `${days} days ago`;
+  return new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
 }
 
 const LIVE_MS = 15000;

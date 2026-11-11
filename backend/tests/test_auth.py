@@ -62,7 +62,7 @@ def test_each_request_extends_the_login(db, officer):
     try:
         client.post("/api/auth/login", json={"username": "officer", "password": "password1"})
         res = client.get("/api/auth/me", headers={"X-Session-User": str(officer.id)})
-        assert f"session_{officer.id}=" in res.headers["set-cookie"]  # fresh 10 minutes
+        assert f"session_{officer.id}=" in res.headers["set-cookie"]  # fresh 30 minutes
         res = client.get("/api/today", headers={"X-Session-User": str(officer.id), "X-Background": "1"})
         assert res.status_code == 200 and "set-cookie" not in res.headers  # auto refresh: not activity
         client.post("/api/auth/logout", headers={"X-Session-User": str(officer.id)})

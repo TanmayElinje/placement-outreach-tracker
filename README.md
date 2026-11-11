@@ -75,7 +75,7 @@ Three accounts: the **admin** (the platform's owner), the **placement officer** 
 - Only the admin adds or deletes accounts and changes passwords (**Users** page). Nobody changes their own password; if someone forgets theirs, the admin sets a new one and tells them.
 - An account with uploads, messages or status changes can't be deleted, so the history keeps its names. Untick **Active** instead: that person can no longer log in.
 - The admin can't turn off, demote or delete their own account, so the platform always has an owner.
-- **Auto logout:** after 10 minutes without any mouse, keyboard or touch activity, the tab logs out and the login page says why. The server enforces it too: a login lapses 10 minutes after its last request (`IDLE_MINUTES` in `backend/app/services/users.py`, `IDLE_MS` in `frontend/src/App.tsx`).
+- **Auto logout:** after 30 minutes without any mouse, keyboard or touch activity, the tab logs out and the login page says why. The server enforces it too: a login lapses 30 minutes after its last request (`IDLE_MINUTES` in `backend/app/services/users.py`, `IDLE_MS` in `frontend/src/App.tsx`).
 - **Two people in one browser:** a new tab always opens at the login page. Copy the site link into a new tab and sign in there as the other person; each tab keeps its own account, and reloading a tab keeps it signed in.
 - **10 wrong passwords in a row** for a username lock it for 15 minutes (even with the right password). The count is kept in the backend's memory, so restarting the backend clears it.
 
@@ -83,8 +83,16 @@ Three accounts: the **admin** (the platform's owner), the **placement officer** 
 
 - **The HoD sees Contacts and Companies** too, view only: every contact's page with its screenshot, status, messages and history, but no buttons to change anything. **My uploads** still lists only the HoD's own uploads, and Today stays the officer's.
 - **Same screenshot twice:** a file that is exactly one sent before (or appears twice in one batch) is refused with "… was already uploaded on 7 Nov 2026 by HoD. Remove it and send the rest." Nothing in that batch is saved; the chosen files stay on the Upload page with every repeat marked **REPEAT**, and **Remove repeats** takes out just those so the rest can be sent. This only catches identical files: a new screenshot of the same profile is still caught later by the same-person check (**Check** → merge). Migration `0007` adds `uploads.sha256` and fingerprints the screenshots already stored.
+- **Company names from screenshots:** the reader is told to use only the current employer, never a college or a location, and anything after " · " (LinkedIn's "Company · School" line) is dropped. When the officer corrects a contact's company, the old misread company is removed if nobody else is at it; migration `0008` cleared the ones left behind earlier.
+- **Quicker day-to-day work:**
+  - Contacts keeps its search and filters when you open a contact and come back (per tab).
+  - A contact opened from Today, Contacts or a company page shows **← Today** (etc.), "2 of 7" and **Next →** to go through that list in order.
+  - Once a New contact has a profile link, its page offers **Mark Request sent**.
+  - Today's **Your move** has a **Messaged** button on Connected people.
+  - Contacts: tick several **New** contacts and **Mark Request sent** for all of them at once.
+  - A short **Saved ✓** appears after any change; the Updated column reads "3 days ago" (hover for the exact time); Uploads say how many screenshots are still being read.
 - **Today** in the menu shows how many items are on the Today page.
-- **Live refresh:** every page checks for changes every 15 seconds (and when you come back to the tab), so what other people do shows up without reloading. Tabs in the background don't check. These automatic checks don't count as activity, so an untouched tab still logs out after 10 minutes (`useLive` in `frontend/src/api.ts`).
+- **Live refresh:** every page checks for changes every 15 seconds (and when you come back to the tab), so what other people do shows up without reloading. Tabs in the background don't check. These automatic checks don't count as activity, so an untouched tab still logs out after 30 minutes (`useLive` in `frontend/src/api.ts`).
 - **Download CSV** on Contacts saves the contacts currently shown (after search and filters) as a spreadsheet that opens in Excel.
 - If the server can't be reached or has an error, an amber bar at the top says so, with **Try again**, instead of a blank page.
 - Migration `0006` adds database indexes on the columns Today, Contacts and the Dashboard filter by.

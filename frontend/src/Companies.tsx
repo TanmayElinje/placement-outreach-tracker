@@ -35,7 +35,7 @@ export function CompanyPage({ id }: { id: number }) {
     <div className="space-y-4">
       <a href="#/companies" className="text-sm text-zinc-600">← Companies</a>
       <h1 className="text-2xl font-bold tracking-tight">{company?.name}</h1>
-      <ContactTable rows={contacts} />
+      <ContactTable rows={contacts} from={{ label: company?.name ?? "Company", back: `#/companies/${id}` }} />
     </div>
   );
 }

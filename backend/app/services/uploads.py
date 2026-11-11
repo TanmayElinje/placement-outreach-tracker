@@ -86,7 +86,8 @@ def file_path(upload: Upload) -> Path:
 def add_person(db: Session, upload: Upload, name: str, designation: str, company: str) -> Contact:
     """One person from a screenshot -> New contact, flagged for a close company name or a likely duplicate.
     Doesn't commit."""
-    company = company.strip()[:300] or "Unknown"
+    # LinkedIn's top card reads "Company · School"; keep only the company (in case the reader didn't).
+    company = company.split(" · ")[0].strip()[:300] or "Unknown"
     suggestion = None if find_company(db, company) else similar_company(db, company)
     contact = add_contact(db, upload.uploader, name[:200], company, designation[:300])
     contact.suggested_company_id = suggestion.id if suggestion else None

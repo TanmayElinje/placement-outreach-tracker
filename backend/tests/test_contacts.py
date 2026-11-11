@@ -132,3 +132,10 @@ def test_api_new_to_closed_and_roles(db, officer, hod):
         assert dup.status_code == 409 and dup.json()["existing_id"] == cid
     finally:
         app.dependency_overrides.clear()
+
+
+def test_correcting_company_removes_the_misread_one(db, officer):
+    from app.models import Company
+    c = svc.create_contact(db, officer, "Asha Rao", "Thane, Maharashtra, India")
+    svc.update_contact(db, c, {"company": "Infosys"})
+    assert [co.name for co in db.query(Company).all()] == ["Infosys"]

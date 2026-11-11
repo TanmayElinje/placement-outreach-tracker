@@ -159,8 +159,17 @@ function UploadList({ ids, staff, overview = false }: { ids?: number[]; staff: b
     if (days.at(-1)?.[0] === key) days.at(-1)![1].push(u); else days.push([key, [u]]);
   }
 
+  const reading = rows.filter(u => u.extraction_status === "pending").length;
+
   return (
     <div className="space-y-5">
+      {reading > 0 && (
+        <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />
+          {reading === 1 ? "1 screenshot is" : `${reading} screenshots are`} still being read, one at a time (about a minute each).
+          People appear here as each one finishes.
+        </p>
+      )}
       {overview && (
         <div className="space-y-3">
           <p className="text-sm text-zinc-600">

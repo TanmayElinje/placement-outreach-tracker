@@ -8,7 +8,7 @@ import { UploadPage, UploadsPage } from "./Uploads";
 import { Today } from "./Today";
 import { Dashboard } from "./Dashboard";
 
-const IDLE_MS = 10 * 60 * 1000; // same 10 minutes as IDLE_MINUTES in backend/app/services/users.py
+const IDLE_MS = 30 * 60 * 1000; // same 30 minutes as IDLE_MINUTES in backend/app/services/users.py
 
 // Hash routing (#/contacts/3): no router dependency, no server fallback config.
 function useRoute() {
@@ -28,6 +28,14 @@ export default function App() {
   const [section, id] = useRoute();
   const [trouble, setTrouble] = useState(false); // server unreachable or erroring
   const [todayCount, setTodayCount] = useState(0);
+  // Brief "Saved" note after any change (api() fires "saved").
+  const [saved, setSaved] = useState(0);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const on = () => { setSaved(n => n + 1); clearTimeout(timer); timer = setTimeout(() => setSaved(0), 1800); };
+    addEventListener("saved", on);
+    return () => { removeEventListener("saved", on); clearTimeout(timer); };
+  }, []);
 
   useEffect(() => {
     setOnUnauthorized(() => setUser(null));
@@ -47,8 +55,8 @@ export default function App() {
       .then(t => setTodayCount(t.due.length + t.your_move.length + t.new.length), () => {});
   }, [isStaff, section, id]);
 
-  // Log out after 10 minutes without mouse, keyboard or touch activity (the server's login also lapses after
-  // 10 idle minutes; this makes the page show it right away instead of on the next click).
+  // Log out after 30 minutes without mouse, keyboard or touch activity (the server's login also lapses after
+  // 30 idle minutes; this makes the page show it right away instead of on the next click).
   const [timedOut, setTimedOut] = useState(false);
   useEffect(() => {
     if (!user) return;
@@ -73,7 +81,7 @@ export default function App() {
 
   if (user === undefined) return banner || null;
   if (!user) return <Login onLogin={u => { setTimedOut(false); signIn(u); }}
-    notice={timedOut ? "You were logged out after 10 minutes without activity." : ""} />;
+    notice={timedOut ? "You were logged out after 30 minutes without activity." : ""} />;
 
   const staff = user.role !== "uploader";
   const groups: [string, [string, string][]][] = staff
@@ -133,6 +141,11 @@ export default function App() {
 
   return (
     <>{banner}
+    {saved > 0 && (
+      <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-violet-950 px-4 py-2 text-sm font-medium text-white shadow-lg">
+        Saved ✓
+      </div>
+    )}
     <div className="min-h-screen md:flex">
       {/* Desktop: sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col bg-linear-to-b from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:flex md:sticky md:top-0 md:h-screen">

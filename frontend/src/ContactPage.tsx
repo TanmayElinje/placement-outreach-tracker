@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, useLive, ApiError, fmtDate, fmtDay, go, OUTCOMES, STATUSES, todayIST, type ContactDetail,
+import { api, useLive, openedFrom, ApiError, fmtDate, fmtDay, go, OUTCOMES, STATUSES, todayIST, type ContactDetail,
   type StatusResult, type Suggestion } from "./api";
 import { StatusBadge } from "./Contacts";
 import { Screenshot } from "./Screenshot";
@@ -33,9 +33,25 @@ export function ContactPage({ id, readOnly = false }: { id: number; readOnly?: b
 
   if (!c) return error ? <p className="text-red-600">{error.msg}</p> : null;
 
+  // Back to the list this contact was opened from, and the next one on it.
+  const list = openedFrom();
+  const at = list ? list.ids.indexOf(id) : -1;
+  const back = at >= 0 ? list! : { label: "Contacts", back: "#/contacts", ids: [] };
+  const next = at >= 0 ? list!.ids[at + 1] : undefined;
+
   return (
     <div className="space-y-4">
-      <a href="#/contacts" className="text-sm font-medium text-violet-700 hover:underline">← Contacts</a>
+      <div className="flex items-center justify-between gap-3 text-sm font-medium">
+        <a href={back.back} className="text-violet-700 hover:underline">← {back.label}</a>
+        {at >= 0 && (
+          <span className="flex items-center gap-3">
+            <span className="text-zinc-500">{at + 1} of {back.ids.length}</span>
+            {next !== undefined
+              ? <a href={`#/contacts/${next}`} className="btn-light py-1.5">Next →</a>
+              : <span className="text-zinc-500">Last one</span>}
+          </span>
+        )}
+      </div>
       {error && (
         <p className="sticky top-0 z-10 rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-700">
           {error.msg}{" "}
@@ -44,6 +60,12 @@ export function ContactPage({ id, readOnly = false }: { id: number; readOnly?: b
       )}
 
       <Summary c={c} readOnly={readOnly} save={fields => run("", fields, "PATCH")} />
+      {!readOnly && c.status === "New" && c.profile_url && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3.5 text-sm">
+          <span>Profile found. Sent them a connection request?</span>
+          <button className="btn py-1.5" onClick={() => run("/status", { status: "Request sent" })}>Mark Request sent</button>
+        </div>
+      )}
 
       {!readOnly && suggestion && (
         <Question

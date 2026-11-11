@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { api, useLive, fmtDay, reminderReason, todayIST, type Contact } from "./api";
+import { api, useLive, rememberList, go, fmtDay, reminderReason, todayIST, type Contact } from "./api";
 import { ContactTable, StatusBadge } from "./Contacts";
 
 type TodayData = { due: Contact[]; your_move: Contact[]; new: Contact[] };
 
 // What the officer should do next, for each status where the next step is his.
 const NEXT_STEP: Record<string, string> = {
-  "Connected": "Accepted your request. Send them a message.",
+  "Connected": "Accepted your request. Send them a message on LinkedIn, then tap Messaged.",
   "Replied": "They replied. Your turn to respond.",
   "Moved offline": "Talking offline. Check how it's going, or close it with an outcome.",
 };
@@ -34,6 +34,9 @@ export function Today() {
   useLive(load, []);
   if (!data) return null;
   const today = todayIST();
+  // Everything on this page in order, so a contact opened from here gets Back to Today and Next.
+  const from = { label: "Today", back: "#/today", ids: [...data.due, ...data.your_move, ...data.new].map(c => c.id) };
+  const open = (id: number) => (e: React.MouseEvent) => { e.preventDefault(); rememberList(from); go(`/contacts/${id}`); };
 
   return (
     <div className="space-y-8">
@@ -43,7 +46,7 @@ export function Today() {
           <div key={c.id} className="card flex flex-wrap items-center gap-3 text-sm">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <a className="font-semibold text-violet-950 hover:text-violet-700 hover:underline" href={`#/contacts/${c.id}`}>{c.name}</a>
+                <a className="font-semibold text-violet-950 hover:text-violet-700 hover:underline" href={`#/contacts/${c.id}`} onClick={open(c.id)}>{c.name}</a>
                 <span className="text-zinc-500">{[c.designation, c.company.name].filter(Boolean).join(" @ ")}</span>
                 <StatusBadge c={c} />
               </div>
@@ -65,8 +68,8 @@ export function Today() {
             {data.your_move.map(c => {
               const w = waiting(c.status_changed_at);
               return (
-                <a key={c.id} href={`#/contacts/${c.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 hover:bg-violet-50/60 sm:p-4">
-                  <div className="min-w-0 flex-1">
+                <div key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 hover:bg-violet-50/60 sm:p-4">
+                  <a href={`#/contacts/${c.id}`} onClick={open(c.id)} className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-violet-950">{c.name}</span>
                       <StatusBadge c={c} />
@@ -76,9 +79,13 @@ export function Today() {
                       {NEXT_STEP[c.status]}
                       {c.status === "Moved offline" && c.offline_note && <span className="text-zinc-500"> Note: {c.offline_note}</span>}
                     </div>
-                  </div>
+                  </a>
                   <span className={`shrink-0 text-xs font-medium ${w.days >= 7 ? "text-amber-700" : "text-zinc-500"}`}>{w.text}</span>
-                </a>
+                  {/* The usual next step, without opening the contact. */}
+                  {c.status === "Connected" &&
+                    <button className="btn-light shrink-0 py-1.5" onClick={() => api(`/contacts/${c.id}/status`, "POST", { status: "Messaged" }).then(load)}>
+                      Messaged</button>}
+                </div>
               );
             })}
           </div>
@@ -86,7 +93,7 @@ export function Today() {
       </Section>
 
       <Section title="New contacts to process" count={data.new.length} hint="Find them on LinkedIn and send a request.">
-        <ContactTable rows={data.new} />
+        <ContactTable rows={data.new} from={from} />
       </Section>
     </div>
   );

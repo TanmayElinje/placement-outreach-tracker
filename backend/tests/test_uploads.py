@@ -205,3 +205,9 @@ def test_api_upload_roles_and_manual_entry(db, officer, hod, monkeypatch):
         assert client.get(f"/api/uploads/{own.id}/file").status_code == 404  # nobody signed in
     finally:
         app.dependency_overrides.clear()
+
+
+def test_school_after_dot_is_not_part_of_company(db, hod):
+    upload = svc.save_upload(db, hod, PNG)
+    c = svc.add_person(db, upload, "Pankaj K", "Engineer", "First Advantage · Centre for Development of Advanced Computing (C-DAC)")
+    assert c.company.name == "First Advantage"
