@@ -6,6 +6,7 @@ const ROLES: [Role, string][] = [["officer", "Placement officer"], ["uploader", 
 export function Admin() {
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
+  const [invite, setInvite] = useState<{ name: string; code: string; link: string | null } | null>(null);
   const load = () => api<User[]>("/users").then(setUsers);
   useLive(load, []);
 
@@ -21,6 +22,11 @@ export function Admin() {
     const password = prompt(`New password for ${u.name} (at least 8 characters)`);
     if (password) patch(u, { password });
   };
+  const makeInvite = (u: User) => call(async () => {
+    const r = await api<{ code: string; link: string | null }>(`/users/${u.id}/telegram-invite`, "POST");
+    setInvite({ name: u.name, ...r });
+  });
+  const unlink = (u: User) => confirm(`Unlink ${u.name}'s Telegram?`) && call(() => api(`/users/${u.id}/telegram-unlink`, "POST"));
 
   const [form, setForm] = useState({ name: "", username: "", password: "", role: "officer" as Role });
   const add = async (e: React.FormEvent) => {
@@ -35,10 +41,18 @@ export function Admin() {
         and tell them. Accounts with uploads or activity can't be deleted; untick Active to stop them logging in.
       </p>
       {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+      {invite && (
+        <div className="card space-y-1 text-sm">
+          <p>Telegram invite for <b>{invite.name}</b> (single use, valid 7 days):</p>
+          {invite.link && <p>Send them this link: <a className="link break-all" href={invite.link} target="_blank" rel="noreferrer">{invite.link}</a></p>}
+          <p>Or they open the bot and send: <code className="rounded bg-zinc-100 px-1.5 py-0.5 text-base">/start {invite.code}</code></p>
+          <button className="btn-light" onClick={() => setInvite(null)}>Done</button>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
         <table className="w-full text-sm">
           <thead className="bg-zinc-50 text-left text-zinc-600">
-            <tr><th className="p-2">Name</th><th className="p-2">Username</th><th className="p-2">Role</th><th className="p-2">Active</th><th /></tr>
+            <tr><th className="p-2">Name</th><th className="p-2">Username</th><th className="p-2">Role</th><th className="p-2">Active</th><th className="p-2">Telegram</th><th /></tr>
           </thead>
           <tbody>
             {users.map(u => (
@@ -51,6 +65,11 @@ export function Admin() {
                   </select>
                 </td>
                 <td className="p-2"><input type="checkbox" checked={u.is_active} onChange={e => patch(u, { is_active: e.target.checked })} /></td>
+                <td className="whitespace-nowrap p-2">
+                  {u.telegram_linked
+                    ? <>Linked <button className="btn-light ml-1" onClick={() => unlink(u)}>Unlink</button></>
+                    : <button className="btn-light" onClick={() => makeInvite(u)}>Invite code</button>}
+                </td>
                 <td className="whitespace-nowrap p-2 text-right">
                   <button className="btn-light" onClick={() => resetPassword(u)}>Change password</button>{" "}
                   <button className="btn-light text-red-700" onClick={() => remove(u)}>Delete</button>

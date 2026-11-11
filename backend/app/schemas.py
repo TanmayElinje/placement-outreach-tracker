@@ -21,6 +21,12 @@ class UserOut(Orm):
     username: str
     role: Role
     is_active: bool
+    telegram_linked: bool
+
+
+class InviteOut(BaseModel):
+    code: str
+    link: str | None  # t.me deep link, if TELEGRAM_BOT_USERNAME is set
 
 
 class UserIn(BaseModel):

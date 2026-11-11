@@ -134,8 +134,8 @@ def process(db: Session, upload: Upload) -> bool:
     return True
 
 
-# One reader at a time (the GPU is shared anyway). Each upload is claimed with SELECT ... FOR UPDATE
-# SKIP LOCKED, so even a second process (e.g. a future bot) could never read the same one twice.
+# One reader at a time per process (the GPU is shared anyway). Across processes (backend + bot), each
+# upload is claimed with SELECT ... FOR UPDATE SKIP LOCKED so it is never read twice.
 _lock = threading.Lock()
 
 
@@ -164,3 +164,11 @@ def run_pending(session_factory=SessionLocal):
             if not _process_safely(db, upload):
                 db.commit()
                 return  # LLM is down; try again later
+
+
+def read_now(upload_id: int, session_factory=SessionLocal):
+    """Read one upload right away (the bot waits for this to reply). No-op if someone else has it."""
+    with _lock, session_factory() as db:
+        if upload := _claim(db, Upload.id == upload_id):
+            _process_safely(db, upload)
+        db.commit()

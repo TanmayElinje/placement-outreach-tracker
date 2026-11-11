@@ -2,18 +2,18 @@
 
 What it is: [SPEC.md](SPEC.md). Build order: [PLAN.md](PLAN.md). Rules for working on it: [CLAUDE.md](CLAUDE.md).
 
-**Current state:** core tracker, screenshot uploads read by a vision LLM, follow-up reminders, Today screen, dashboard (also for the HoD), backups. **The Telegram bot (Phase 4) is taken out for now** while the HoD and officer decide whether they want it; see the end of this file.
+**Current state:** core tracker, screenshot uploads read by a vision LLM, follow-up reminders, Today screen, dashboard (also for the HoD), Telegram bot, backups.
 
 ## Set up on the office server
 
-Needs: a small always-on Linux VM with Docker (Compose v2), on the office network. Network access to the Ollama server on PARAM Shavak.
+Needs: a small always-on Linux VM with Docker (Compose v2), on the office network. Outbound HTTPS to `api.telegram.org` for the bot. Network access to the Ollama server on PARAM Shavak.
 
 1. Copy this folder to the server.
-2. `cp .env.example .env` and fill it in: database password, a long random `JWT_SECRET`, admin login, and `OLLAMA_BASE_URL`. The variables are listed below.
+2. `cp .env.example .env` and fill it in: database password, a long random `JWT_SECRET`, admin login, `OLLAMA_BASE_URL`, and the Telegram token/username. The variables are listed below.
 3. On the Ollama host: `ollama pull qwen2.5vl:7b`.
 4. `docker compose up -d --build`. Database migrations run automatically when the backend starts.
 5. Open `http://<server>:8080` from a laptop on the office network or VPN, and log in as the admin.
-6. **Users** page: add the placement officer (role *Placement officer*) and the HoD (role *Uploader (HoD)*). See **Accounts** below.
+6. **Users** page: add the placement officer (role *Placement officer*) and the HoD (role *Uploader (HoD)*). See **Accounts** below. For each, click **Invite code** and send them the link to connect Telegram.
 7. Set up daily backups (see **Backups** below).
 
 Updating later: copy the new code over and run `docker compose up -d --build`.
@@ -29,6 +29,8 @@ Updating later: copy the new code over and run `docker compose up -d --build`.
 | `OLLAMA_BASE_URL` | Ollama server with a vision model, e.g. `http://<param-shavak-host>:11434`. For Ollama on the same Windows/Mac machine as Docker: `http://host.docker.internal:11434` |
 | `OLLAMA_MODEL` | Vision model name (default `qwen2.5vl:7b`; pull it on the Ollama host with `ollama pull qwen2.5vl:7b`) |
 | `OLLAMA_TIMEOUT` | Seconds to wait for one screenshot (default 120) |
+| `TELEGRAM_BOT_TOKEN` | From @BotFather. Empty = no bot (the `bot` container exits quietly). |
+| `TELEGRAM_BOT_USERNAME` | The bot's username without `@`. Optional; lets the Users page show a one-tap `t.me/...?start=CODE` link. |
 
 Screenshots are stored in the `screenshots` Docker volume; the database in `pgdata`.
 
@@ -98,6 +100,28 @@ Three accounts: the **admin** (the platform's owner), the **placement officer** 
 - Migration `0006` adds database indexes on the columns Today, Contacts and the Dashboard filter by.
 - GitHub runs the backend tests and the frontend type check on every push (`.github/workflows/tests.yml`; see the **Actions** tab on GitHub).
 
+## What Phase 4 adds: the Telegram bot
+
+Setup: in Telegram, talk to **@BotFather** → `/newbot` → copy the token and username into `.env` → `docker compose up -d`. The bot uses long polling, so the server needs only outbound HTTPS to `api.telegram.org`; nothing is exposed.
+
+Linking: **Users → Invite code** next to a user. Give them the code (single use, 7 days). They send `/start CODE` to the bot, or tap the link if `TELEGRAM_BOT_USERNAME` is set. Chats that aren't linked get no answer (except a "that code didn't work" reply to a wrong `/start` code). **Unlink** on the Users page, or deactivating the user, cuts them off.
+
+- **HoD / uploaders**: send one or more screenshots (as photos or as files). The bot replies "Got it, reading…" and then "Added: Priya Sharma, Talent Acquisition Lead @ Infosys". If the reader is offline: "Saved…, it will be read automatically". `/status` shows their last 10 uploads and where each person is now.
+- **Officer** (and admin): `/today` shows the follow-ups due and the count of New contacts, then one card per due contact (first 10; the rest are on the web Today page). Officers get the same thing automatically every day at **9:30 IST**.
+- **Contact card**: name, designation @ company, status, why it's due, a LinkedIn profile button (or a LinkedIn search button), and buttons **Request sent · Connected · Messaged · Nudged · Replied · Moved offline · Close · Snooze 3 days · Log reply**.
+  - **Close** swaps the buttons for the outcomes. **Moved offline** asks for a short note. **Log reply** asks for the reply text (saved to the timeline; it stops no-reply reminders). `/cancel` drops a pending question.
+  - **Snooze 3 days** sets the contact's "Follow up on" date to 3 days from today.
+  - The same On hold / reopen suggestions as the web app come up as a message with buttons.
+- Web and bot call the same service functions on the same database, so a change in one shows up in the other on the next page load.
+
+Notes:
+- The daily 9:30 message runs in the bot process, not the backend scheduler, so that all Telegram code lives in one place.
+- The bot lives at `backend/bot.py` and is built from the backend image.
+- Screenshots sent to the bot are read right away by the bot process. A screenshot is never read twice: each one is claimed with `SELECT … FOR UPDATE SKIP LOCKED`, so the backend's retry job skips one the bot is reading.
+- A screenshot that was already uploaded (from the web or the bot) gets "This screenshot was already uploaded on … by …, so I skipped it."
+- The daily message also counts contacts waiting on the officer's move (as on the web Today page).
+- The bot was taken out for a while (migration `0005`) and brought back when the HoD said he'd use it (migration `0009` re-adds the table and column). New table `telegram_invites (code, user_id, created_at, used_at)`. `users.telegram_chat_id` is now unique.
+
 ## What Phase 5 adds
 
 - **Dashboard** (everyone, including the HoD): counts of people **contacted** (moved to *Request sent* or *Messaged*), **replied** and **moved offline**, plus **closed by outcome**. Each person is counted once. The **Month** filter (an IST calendar month) shows what happened in that month; leave it empty for all time. **Contacts by status** and **pending connection requests** are always "right now".
@@ -122,7 +146,7 @@ Copy `backups/` somewhere off the server too (another machine or a network share
 Restore (stop the app first so nothing writes meanwhile):
 
 ```bash
-docker compose stop backend
+docker compose stop backend bot
 docker compose exec -T db pg_restore -U tracker -d tracker --clean --if-exists < backups/db-YYYY-MM-DD.dump
 docker compose run --rm --no-deps -T -v "$PWD/backups:/backup" backend tar xzf /backup/screenshots-YYYY-MM-DD.tgz -C /data/screenshots
 docker compose up -d
@@ -151,9 +175,3 @@ npm run dev    # http://localhost:5173, proxies /api to localhost:8000
 ```
 
 After changing models: `alembic revision --autogenerate -m "what changed"`, review the file, commit it.
-
-## Telegram bot: removed for now
-
-Phase 4 built a Telegram bot: HoD uploads from the phone, officer contact cards with buttons, and a 9:30 IST daily message. It has been taken out while the HoD and officer decide whether they want it. Migration `0005` drops its two database items (the `telegram_invites` table and `users.telegram_chat_id`).
-
-To bring it back, restore it from git history: the last commit that had it is `81c8d0c`. That means `backend/bot.py`, `backend/app/services/telegram.py`, `backend/tests/test_telegram.py`, the invite endpoints and Admin page column, and the `bot` service in `docker-compose.yml`. Add a migration that recreates the two database items (`0005`'s downgrade has the exact definitions).

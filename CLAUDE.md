@@ -10,24 +10,24 @@ Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one pha
 
 - **Never automate LinkedIn.** No scraping, no login, no requests to linkedin.com from the server. The only LinkedIn-related code is building a search URL and normalising a pasted profile URL.
 - **No AI message drafting.** The LLM is used only to read screenshots.
-- **Free and self-hosted only.** No paid APIs or SaaS. Telegram Bot API is the only external service (the bot is removed for now; see below).
+- **Free and self-hosted only.** No paid APIs or SaaS. Telegram Bot API is the only external service.
 - **The app must work when the LLM is down.** Extraction failures never block uploads or manual entry.
-- No inbound internet exposure. (If the Telegram bot comes back, it uses long polling.)
+- No inbound internet exposure. The Telegram bot uses long polling.
 
 ## Stack
 
 - **Backend:** Python 3.11+, FastAPI, SQLAlchemy 2.x, Alembic, Pydantic v2
 - **Database:** PostgreSQL 16
 - **Frontend:** React + Vite + TypeScript, Tailwind CSS. Responsive (works in a phone browser).
-- **Bot:** removed for now while the HoD and officer decide whether they want it; README.md says how to restore it (commit `81c8d0c`). When it was there: python-telegram-bot (v21+), long polling, its own process, using the same service layer.
-- **Scheduler:** APScheduler inside the backend: extraction retries every 5 minutes and the daily auto-close (00:05 IST and at startup). Reminders and the stale filter are worked out from stored dates, not by jobs. The daily 9:30 IST message went with the bot.
+- **Bot:** python-telegram-bot (v21+), long polling, its own process (`backend/bot.py`), using the same service layer. Mainly for the HoD to send screenshots from the phone; the officer gets cards and a 9:30 IST daily message.
+- **Scheduler:** APScheduler inside the backend: extraction retries every 5 minutes and the daily auto-close (00:05 IST and at startup). Reminders and the stale filter are worked out from stored dates, not by jobs. The daily 9:30 IST message runs in the bot process.
 - **LLM:** Ollama HTTP API (`/api/chat` with images). Configured by env: `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `qwen2.5vl:7b`), `OLLAMA_TIMEOUT`.
 - **Auth:** username + password (bcrypt), JWT in httpOnly cookie. Roles: `admin`, `officer`, `uploader`.
 - **Packaging:** Docker Compose (postgres, backend, frontend served by nginx). Screenshots in a mounted volume.
 
 ## Conventions
 
-- All business logic in a service layer (`backend/app/services/`). API routes are thin wrappers over it (so a bot, if it returns, behaves identically).
+- All business logic in a service layer (`backend/app/services/`). API routes are thin wrappers over it (so the bot behaves identically).
 - Every status change goes through one function that writes `status_history` and recalculates the next reminder.
 - Timezone: store UTC, display and schedule in `Asia/Kolkata`.
 - Config via `.env`; provide `.env.example`. Never commit secrets.
@@ -57,7 +57,7 @@ README.md
 
 ## Data model (starting point — adjust only if needed)
 
-- `users`: id, name, username, password_hash, role, is_active (`telegram_chat_id` and `telegram_invites` were dropped with the bot, migration 0005)
+- `users`: id, name, username, password_hash, role, telegram_chat_id (unique), is_active; plus `telegram_invites` (dropped in migration 0005, back in 0009)
 - `companies`: id, name, normalised_name
 - `uploads`: id, uploaded_by, file_path, source (web), extraction_status (pending/done/failed), created_at
 - `contacts`: id, upload_id, company_id, name, designation, profile_url (unique, nullable until found), status, closed_outcome, offline_note, follow_up_on (manual date), next_reminder_at, nudge_count, created_at, updated_at
