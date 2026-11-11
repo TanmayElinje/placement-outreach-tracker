@@ -108,7 +108,8 @@ def test_api_new_to_closed_and_roles(db, officer, hod):
     try:
         assert client.get("/api/contacts").status_code == 401
         assert client.post("/api/auth/login", json={"username": "hod", "password": "password1"}).status_code == 200
-        assert client.get("/api/contacts").status_code == 403  # uploaders can't see all contacts
+        assert client.get("/api/contacts").status_code == 200  # uploaders may look at contacts...
+        assert client.post("/api/contacts", json={"name": "A", "company": "B"}).status_code == 403  # ...not add or change them
         assert client.get("/api/users").status_code == 403
 
         client.post("/api/auth/login", json={"username": "officer", "password": "password1"})

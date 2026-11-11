@@ -23,7 +23,7 @@ def _contact(db: Session, contact_id: int) -> Contact:
     return contact
 
 
-@router.get("/contacts", response_model=list[ContactOut])
+@overview.get("/contacts", response_model=list[ContactOut])  # everyone may look; only staff change
 def list_contacts(q: str | None = None, status: str | None = None, company_id: int | None = None,
                   stale: bool = False, db: Session = Depends(get_db)):
     return svc.list_contacts(db, q, status, company_id, stale)
@@ -54,7 +54,7 @@ def create_contact(body: ContactIn, user: User = Depends(staff), db: Session = D
     return svc.create_contact(db, user, body.name, body.company, body.designation, body.profile_url)
 
 
-@router.get("/contacts/{contact_id}", response_model=ContactDetail)
+@overview.get("/contacts/{contact_id}", response_model=ContactDetail)
 def get_contact(contact_id: int, db: Session = Depends(get_db)):
     return _contact(db, contact_id)
 
@@ -102,14 +102,14 @@ def answer_duplicate(contact_id: int, body: AnswerIn, db: Session = Depends(get_
     return svc.resolve_duplicate(db, _contact(db, contact_id), body.yes)
 
 
-@router.get("/companies", response_model=list[CompanyRow])
+@overview.get("/companies", response_model=list[CompanyRow])
 def list_companies(db: Session = Depends(get_db)):
     rows = db.execute(select(Company, func.count(Contact.id)).outerjoin(Contact, Contact.company_id == Company.id)
                       .group_by(Company.id).order_by(Company.name))
     return [CompanyRow(id=c.id, name=c.name, contact_count=n) for c, n in rows]
 
 
-@router.get("/companies/{company_id}", response_model=CompanyOut)
+@overview.get("/companies/{company_id}", response_model=CompanyOut)
 def get_company(company_id: int, db: Session = Depends(get_db)):
     company = db.get(Company, company_id)
     if not company:

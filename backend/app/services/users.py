@@ -10,7 +10,7 @@ from ..models import ROLES, Interaction, StatusHistory, Upload, User, now
 from .contacts import ServiceError
 
 JWT_SECRET = os.environ.get("JWT_SECRET", "dev-only-change-me")
-TOKEN_DAYS = 7
+IDLE_MINUTES = 10  # a login expires after this long without any request; each request extends it
 
 
 def hash_password(pw: str) -> str:
@@ -25,7 +25,7 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
 
 
 def make_token(user: User) -> str:
-    return jwt.encode({"sub": str(user.id), "exp": now() + timedelta(days=TOKEN_DAYS)}, JWT_SECRET, "HS256")
+    return jwt.encode({"sub": str(user.id), "exp": now() + timedelta(minutes=IDLE_MINUTES)}, JWT_SECRET, "HS256")
 
 
 def user_from_token(db: Session, token: str) -> User | None:

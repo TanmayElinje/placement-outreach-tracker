@@ -28,13 +28,21 @@ def signed_in_users(request: Request, db: Session) -> dict[int, User]:
     return found
 
 
-def current_user(request: Request, db: Session = Depends(get_db),
-                 x_session_user: str | None = Header(None)) -> User:
+def tab_user(request: Request, db: Session = Depends(get_db), x_session_user: str | None = Header(None)) -> User:
+    """The account this tab is using."""
     signed_in = signed_in_users(request, db)
     wanted = x_session_user or request.cookies.get(LAST, "")
     user = signed_in.get(int(wanted)) if wanted.isdigit() else None
     if not user:
         raise HTTPException(401, "Please log in")
+    return user
+
+
+def current_user(response: Response, user: User = Depends(tab_user),
+                 x_background: str | None = Header(None)) -> User:
+    # Still active: another 10 minutes. Automatic page refreshes (X-Background) don't count as activity.
+    if not x_background:
+        _set(response, f"{PREFIX}{user.id}", users.make_token(user))
     return user
 
 
@@ -51,7 +59,7 @@ admin_only = require("admin")
 
 
 def _set(response: Response, name: str, value: str):
-    response.set_cookie(name, value, httponly=True, samesite="lax", max_age=users.TOKEN_DAYS * 86400)
+    response.set_cookie(name, value, httponly=True, samesite="lax", max_age=users.IDLE_MINUTES * 60)
 
 
 # Too many wrong passwords for a username -> that username is locked for a while.
@@ -79,7 +87,7 @@ def login(body: LoginIn, response: Response, db: Session = Depends(get_db)):
 
 
 @router.post("/logout")
-def logout(request: Request, response: Response, user: User = Depends(current_user)):
+def logout(request: Request, response: Response, user: User = Depends(tab_user)):  # tab_user: don't extend it
     """Signs out this tab's account only."""
     response.delete_cookie(f"{PREFIX}{user.id}")
     if request.cookies.get(LAST) == str(user.id):

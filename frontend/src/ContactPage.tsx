@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, fmtDate, fmtDay, go, OUTCOMES, STATUSES, todayIST, type ContactDetail,
+import { api, useLive, ApiError, fmtDate, fmtDay, go, OUTCOMES, STATUSES, todayIST, type ContactDetail,
   type StatusResult, type Suggestion } from "./api";
 import { StatusBadge } from "./Contacts";
 import { Screenshot } from "./Screenshot";
 
-export function ContactPage({ id }: { id: number }) {
+// readOnly (the HoD): everything is shown, but nothing can be changed.
+export function ContactPage({ id, readOnly = false }: { id: number; readOnly?: boolean }) {
   const [c, setC] = useState<ContactDetail | null>(null);
   const [error, setError] = useState<{ msg: string; existingId?: number } | null>(null);
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
 
-  useEffect(() => {
-    setSuggestion(null);
-    api<ContactDetail>(`/contacts/${id}`).then(setC, e => setError({ msg: e.message }));
-  }, [id]);
+  useEffect(() => { setSuggestion(null); }, [id]);
+  // Server trouble already shows a bar at the top, so only "not found"/"no access" is shown here.
+  useLive(() => api<ContactDetail>(`/contacts/${id}`).then(setC, e => e.status === 404 || e.status === 403
+    ? setError({ msg: e.message }) : undefined), [id]);
 
   // Every write returns the full updated contact; show it, or show the error.
   const run = async (path: string, body: unknown, method = "POST") => {
@@ -42,9 +43,9 @@ export function ContactPage({ id }: { id: number }) {
         </p>
       )}
 
-      <Summary c={c} save={fields => run("", fields, "PATCH")} />
+      <Summary c={c} readOnly={readOnly} save={fields => run("", fields, "PATCH")} />
 
-      {suggestion && (
+      {!readOnly && suggestion && (
         <Question
           text={suggestion.kind === "hold"
             ? <>{c.name} is now talking offline. Put the other open contacts at {c.company.name} on hold? ({suggestion.contacts.map(x => x.name).join(", ")})</>
@@ -58,12 +59,12 @@ export function ContactPage({ id }: { id: number }) {
             setSuggestion(null);
           }} />
       )}
-      {c.suggested_company && (
+      {!readOnly && c.suggested_company && (
         <Question text={<>The screenshot says “{c.company.name}”. Is that the same company as <b>{c.suggested_company.name}</b>?</>}
           yes={`Yes, use ${c.suggested_company.name}`} no={`No, keep ${c.company.name}`}
           answer={yes => run("/company-suggestion", { yes })} />
       )}
-      {c.duplicate_of && (
+      {!readOnly && c.duplicate_of && (
         <Question
           text={<>This may be the same person as <a className="link" href={`#/contacts/${c.duplicate_of.id}`}>{c.duplicate_of.name}</a>{" "}
             ({c.duplicate_of.company.name}, {c.duplicate_of.status}).</>}
@@ -76,9 +77,9 @@ export function ContactPage({ id }: { id: number }) {
 
       {/* Phones: status first. Wide screens: activity on the left, status on the right. */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <StatusCard c={c} change={body => run("/status", body)}
+        <StatusCard c={c} readOnly={readOnly} change={body => run("/status", body)}
           nudge={() => run("/nudge", undefined)} setDate={on => run("/follow-up", { on })} />
-        <Activity c={c} add={async (body) => {
+        <Activity c={c} readOnly={readOnly} add={async (body) => {
           try { await api(`/contacts/${id}/interactions`, "POST", body); setC(await api(`/contacts/${id}`)); return true; }
           catch (e: any) { setError({ msg: e.message }); return false; }
         }} />
@@ -88,7 +89,7 @@ export function ContactPage({ id }: { id: number }) {
 }
 
 /** Who this is, where it came from, and the LinkedIn actions. Editing opens only when asked for. */
-function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<boolean> }) {
+function Summary({ c, save, readOnly }: { c: ContactDetail; save: (f: object) => Promise<boolean>; readOnly: boolean }) {
   const [editing, setEditing] = useState(false);
   const [url, setUrl] = useState("");
   const first = c.uploads[0];
@@ -115,7 +116,7 @@ function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<b
               <h1 className="text-2xl font-bold tracking-tight">{c.name}</h1>
               <StatusBadge c={c} />
             </div>
-            {!editing && <button className="text-sm font-medium text-violet-700 hover:underline" onClick={() => setEditing(true)}>Edit details</button>}
+            {!editing && !readOnly && <button className="text-sm font-medium text-violet-700 hover:underline" onClick={() => setEditing(true)}>Edit details</button>}
           </div>
           <p className="mt-0.5 text-zinc-600">
             {c.designation && <>{c.designation} @ </>}
@@ -138,11 +139,11 @@ function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<b
           {c.profile_url ? (
             <>
               <a className="btn" href={c.profile_url} target="_blank" rel="noreferrer">Open LinkedIn profile ↗</a>
-              <span className="text-xs text-zinc-500">Wrong person? Search again:{" "}
+              {!readOnly && <span className="text-xs text-zinc-500">Wrong person? Search again:{" "}
                 <a className="link" href={c.search_url} target="_blank" rel="noreferrer">LinkedIn</a>{" · "}
                 <a className="link" href={c.search_name_url} target="_blank" rel="noreferrer">name only</a>{" · "}
                 <a className="link" href={c.google_url} target="_blank" rel="noreferrer">Google</a>
-              </span>
+              </span>}
             </>
           ) : (
             <>
@@ -153,11 +154,11 @@ function Summary({ c, save }: { c: ContactDetail; save: (f: object) => Promise<b
                   <a className="link" href={c.google_url} target="_blank" rel="noreferrer">Google</a>
                 </span>
               </div>
-              <form className="flex min-w-[16rem] flex-1 gap-2"
+              {!readOnly && <form className="flex min-w-[16rem] flex-1 gap-2"
                 onSubmit={async e => { e.preventDefault(); if (await save({ profile_url: url })) setUrl(""); }}>
                 <input className="input" placeholder="Found them? Paste the profile link" value={url} onChange={e => setUrl(e.target.value)} required />
                 <button className="btn-light">Save</button>
-              </form>
+              </form>}
             </>
           )}
         </div>
@@ -191,8 +192,8 @@ function EditDetails({ c, save, close }: { c: ContactDetail; save: (f: object) =
 }
 
 /** Status, its follow-up questions, and reminders: everything about "what happens next". */
-function StatusCard({ c, change, nudge, setDate }: {
-  c: ContactDetail; change: (b: object) => Promise<boolean>; nudge: () => void; setDate: (on: string | null) => void;
+function StatusCard({ c, change, nudge, setDate, readOnly }: {
+  c: ContactDetail; readOnly: boolean; change: (b: object) => Promise<boolean>; nudge: () => void; setDate: (on: string | null) => void;
 }) {
   const [asking, setAsking] = useState<"Closed" | "Moved offline" | null>(null);
   const [note, setNote] = useState("");
@@ -205,6 +206,15 @@ function StatusCard({ c, change, nudge, setDate }: {
   if (c.follow_up_on) reminder = `Reminder on ${fmtDay(c.follow_up_on)} (your date).`;
   else if (c.next_reminder_on) reminder = `No reply yet. Reminder to nudge on ${fmtDay(c.next_reminder_on)}.`;
   else if (c.auto_close_on) reminder = `Nudged twice. Closes as No response on ${fmtDay(c.auto_close_on)} if there's no reply.`;
+
+  if (readOnly) return (
+    <div className="card space-y-3 text-sm lg:col-start-2 lg:row-start-1">
+      <h2 className="font-semibold">Status</h2>
+      <StatusBadge c={c} />
+      {c.offline_note && <p className="text-zinc-600"><span className="font-medium">Offline note:</span> {c.offline_note}</p>}
+      <p className="border-t border-zinc-100 pt-3 text-zinc-700">{reminder}</p>
+    </div>
+  );
 
   return (
     <div className="card space-y-4 lg:col-start-2 lg:row-start-1">
@@ -261,7 +271,7 @@ function StatusCard({ c, change, nudge, setDate }: {
 }
 
 /** Messages and status history in one card, one tab at a time. */
-function Activity({ c, add }: { c: ContactDetail; add: (b: object) => Promise<boolean> }) {
+function Activity({ c, add, readOnly }: { c: ContactDetail; add: (b: object) => Promise<boolean>; readOnly: boolean }) {
   const [tab, setTab] = useState<"messages" | "history">("messages");
   const [logging, setLogging] = useState(false);
   const tabs: ["messages" | "history", string, number][] = [
@@ -278,7 +288,7 @@ function Activity({ c, add }: { c: ContactDetail; add: (b: object) => Promise<bo
             </button>
           ))}
         </div>
-        {tab === "messages" && !logging &&
+        {tab === "messages" && !logging && !readOnly &&
           <button className="pb-2 text-sm font-medium text-violet-700 hover:underline" onClick={() => setLogging(true)}>+ Log a message</button>}
       </div>
 
@@ -296,7 +306,7 @@ function Activity({ c, add }: { c: ContactDetail; add: (b: object) => Promise<bo
                 </li>
               ))}
             </ul>
-          ) : !logging && <p className="empty">No messages logged. This is optional; status changes are enough.</p>}
+          ) : !logging && <p className="empty">{readOnly ? "No messages logged." : "No messages logged. This is optional; status changes are enough."}</p>}
         </div>
       ) : (
         <ol className="relative space-y-3 border-l-2 border-zinc-200 pl-4 text-sm">

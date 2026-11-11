@@ -42,3 +42,30 @@ def test_tab_cannot_claim_an_account_it_has_no_login_for(db, officer, hod):
         assert client.get("/api/today", headers={"X-Session-User": str(officer.id)}).status_code == 401
     finally:
         app.dependency_overrides.clear()
+
+
+def test_login_lapses_after_10_idle_minutes(db, officer, monkeypatch):
+    from datetime import timedelta
+    from app.services import users
+    fresh = users.make_token(officer)
+    real_now = users.now
+    monkeypatch.setattr(users, "now", lambda: real_now() - timedelta(minutes=users.IDLE_MINUTES + 1))
+    old = users.make_token(officer)  # issued 11 minutes ago, no request since
+    monkeypatch.undo()
+    assert users.user_from_token(db, fresh) == officer
+    assert users.user_from_token(db, old) is None
+
+
+def test_each_request_extends_the_login(db, officer):
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+    try:
+        client.post("/api/auth/login", json={"username": "officer", "password": "password1"})
+        res = client.get("/api/auth/me", headers={"X-Session-User": str(officer.id)})
+        assert f"session_{officer.id}=" in res.headers["set-cookie"]  # fresh 10 minutes
+        res = client.get("/api/today", headers={"X-Session-User": str(officer.id), "X-Background": "1"})
+        assert res.status_code == 200 and "set-cookie" not in res.headers  # auto refresh: not activity
+        client.post("/api/auth/logout", headers={"X-Session-User": str(officer.id)})
+        assert client.get("/api/auth/me", headers={"X-Session-User": str(officer.id)}).status_code == 401
+    finally:
+        app.dependency_overrides.clear()

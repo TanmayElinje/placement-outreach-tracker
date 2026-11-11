@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, fmtDay, reminderReason, todayIST, type Contact } from "./api";
+import { useState } from "react";
+import { api, useLive, fmtDay, reminderReason, todayIST, type Contact } from "./api";
 import { ContactTable, StatusBadge } from "./Contacts";
 
 type TodayData = { due: Contact[]; your_move: Contact[]; new: Contact[] };
@@ -31,7 +31,7 @@ function Section({ title, count, hint, children }: { title: string; count: numbe
 export function Today() {
   const [data, setData] = useState<TodayData | null>(null);
   const load = () => api<TodayData>("/today").then(setData);
-  useEffect(() => { load(); }, []);
+  useLive(load, []);
   if (!data) return null;
   const today = todayIST();
 

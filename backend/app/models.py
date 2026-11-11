@@ -101,6 +101,7 @@ class Upload(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     file_path: Mapped[str] = mapped_column(String(300))
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # spots the same file sent again
     source: Mapped[str] = mapped_column(String(10), default="web")  # web (a "telegram" source existed while the bot did)
     extraction_status: Mapped[str] = mapped_column(String(10), default="pending")  # pending / done / failed
     attempts: Mapped[int] = mapped_column(default=0)  # bad LLM answers so far; LLM being down doesn't count

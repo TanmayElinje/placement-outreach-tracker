@@ -7,6 +7,7 @@ from .api import auth, contacts, uploads, users
 from .db import SessionLocal
 from .scheduler import scheduler
 from .services.contacts import DuplicateProfile, ServiceError
+from .services.uploads import RepeatedUploads
 from .services.users import seed_admin
 
 
@@ -27,6 +28,8 @@ for r in (auth.router, contacts.router, contacts.overview, uploads.router, users
 @app.exception_handler(ServiceError)
 def service_error(request: Request, exc: ServiceError):
     body = {"detail": str(exc)}
+    if isinstance(exc, RepeatedUploads):
+        body["repeats"] = exc.repeats
     if isinstance(exc, DuplicateProfile):
         body["existing_id"] = exc.existing_id
         return JSONResponse(body, status_code=409)

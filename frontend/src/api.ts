@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 export type Role = "admin" | "officer" | "uploader";
 export type User = { id: number; name: string; username: string; role: Role; is_active: boolean };
 export type Company = { id: number; name: string };
@@ -43,12 +45,17 @@ export function tabHeaders(): Record<string, string> {
 // App shows a "can't reach the server" banner on this event, so no page is left blank without a word.
 const serverTrouble = (down: boolean) => dispatchEvent(new CustomEvent("server-trouble", { detail: down }));
 
+// True while useLive's timer is calling a page's load(); those requests tell the server not to count them as
+// activity, so an open but untouched tab still gets logged out after 10 minutes.
+let background = false;
+
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch("/api" + path, {
       method,
-      headers: { ...tabHeaders(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { ...tabHeaders(), ...(background ? { "X-Background": "1" } : {}),
+                 ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -63,6 +70,25 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
     throw new ApiError(typeof detail === "string" ? detail : "Something went wrong", res.status, data);
   }
   return data as T;
+}
+
+const LIVE_MS = 15000;
+
+/** Runs load() now (unless now=false) and again every 15 s while the tab is visible, and when the tab is shown
+ *  again, so changes made by other people appear without reloading.
+ *  ponytail: polling; switch to server-sent events if updates must be instant or there are many more users. */
+export function useLive(load: () => unknown, deps: unknown[], now = true) {
+  useEffect(() => {
+    if (now) load();
+    const tick = () => {
+      if (document.hidden) return;
+      background = true;
+      try { load(); } finally { background = false; } // load() starts its fetches synchronously
+    };
+    const t = setInterval(tick, LIVE_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** "2026-01-05" (a plain date) -> "5 Jan 2026" */

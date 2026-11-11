@@ -28,6 +28,7 @@ async def upload(background: BackgroundTasks, files: list[UploadFile] = File(...
     for name, data in blobs:  # check everything before saving anything
         if not svc.image_ext(data) or len(data) > svc.MAX_BYTES:
             raise ServiceError(f"{name}: only PNG, JPEG or WebP screenshots up to 10 MB")
+    svc.check_not_repeated(db, blobs)
     saved = [svc.save_upload(db, user, data) for _, data in blobs]
     background.add_task(svc.run_pending)
     return saved
@@ -46,11 +47,10 @@ def list_uploads(ids: str | None = None, user: User = Depends(current_user), db:
 
 @router.get("/{upload_id}/file")
 def upload_file(upload_id: int, request: Request, db: Session = Depends(get_db)):
-    # <img> tags can't say which tab's account they belong to, so any account signed in here may view it.
+    # Everyone can see every contact (and so its screenshot); any account signed in in this browser will do,
+    # since <img> tags can't say which tab's account they belong to.
     upload = db.get(Upload, upload_id)
-    allowed = [u for u in signed_in_users(request, db).values()
-               if upload and (u.role != "uploader" or upload.uploaded_by == u.id)]
-    if not allowed:
+    if not upload or not signed_in_users(request, db):
         raise HTTPException(404, "Upload not found")
     path = svc.file_path(upload)
     if not path.exists():

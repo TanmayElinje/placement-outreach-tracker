@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api } from "./api";
+import { useState } from "react";
+import { api, useLive } from "./api";
 
 type Numbers = {
   contacted: number; replied: number; moved_offline: number; pending_requests: number;
@@ -37,7 +37,7 @@ function Counts({ title, rows }: { title: string; rows: Record<string, number> }
 export function Dashboard() {
   const [month, setMonth] = useState("");  // "" = all time
   const [n, setN] = useState<Numbers | null>(null);
-  useEffect(() => { api<Numbers>(`/dashboard${month ? `?month=${month}` : ""}`).then(setN); }, [month]);
+  useLive(() => api<Numbers>(`/dashboard${month ? `?month=${month}` : ""}`).then(setN, () => {}), [month]);
   if (!n) return null;
   const period = month
     ? new Date(month + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" })

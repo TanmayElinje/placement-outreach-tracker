@@ -166,11 +166,20 @@ def test_api_upload_roles_and_manual_entry(db, officer, hod, monkeypatch):
     login = lambda u: client.post("/api/auth/login", json={"username": u, "password": "password1"})
     try:
         login("hod")
-        r = client.post("/api/uploads", files=[("files", ("a.png", PNG, "image/png")), ("files", ("b.png", PNG, "image/png"))])
+        r = client.post("/api/uploads", files=[("files", ("a.png", PNG, "image/png")), ("files", ("b.png", PNG + b"1", "image/png"))])
         assert r.status_code == 200 and [u["extraction_status"] for u in r.json()] == ["pending", "pending"]
         uid = r.json()[0]["id"]
         bad = client.post("/api/uploads", files=[("files", ("x.png", b"<script>", "image/png"))])
         assert bad.status_code == 400
+        # The same file again is refused, with nothing saved (not even the new file sent alongside it).
+        again = client.post("/api/uploads", files=[("files", ("new.png", PNG + b"2", "image/png")),
+                                                   ("files", ("copy.png", PNG, "image/png"))])
+        assert again.status_code == 400 and "copy.png was already uploaded" in again.json()["detail"]
+        assert again.json()["repeats"] == [1]  # which ones to remove; new.png (position 0) is fine
+        twice = client.post("/api/uploads", files=[("files", ("c.png", PNG + b"3", "image/png")),
+                                                   ("files", ("d.png", PNG + b"3", "image/png"))])
+        assert twice.status_code == 400 and "twice" in twice.json()["detail"]
+        assert twice.json()["repeats"] == [1]  # the first copy stays
         assert client.get(f"/api/uploads/{uid}/file").content == PNG
         assert client.post(f"/api/uploads/{uid}/contacts", json={"name": "X", "company": "Y"}).status_code == 403
 
@@ -185,6 +194,14 @@ def test_api_upload_roles_and_manual_entry(db, officer, hod, monkeypatch):
         assert {u["id"] for u in mine} == {uid, uid + 1}  # not the officer's upload
         first = next(u for u in mine if u["id"] == uid)
         assert first["extraction_status"] == "done" and first["contacts"][0]["name"] == "Priya"
-        assert client.get(f"/api/uploads/{own.id}/file").status_code == 404
+        assert client.get(f"/api/uploads/{own.id}/file").status_code == 200  # screenshots: everyone may look
+        # The HoD can look at contacts and companies, but not change them.
+        assert client.get("/api/contacts").status_code == 200
+        assert client.get(f"/api/contacts/{r.json()['id']}").status_code == 200
+        assert client.get("/api/companies").status_code == 200
+        assert client.post(f"/api/contacts/{r.json()['id']}/status", json={"status": "Request sent"}).status_code == 403
+        assert client.patch(f"/api/contacts/{r.json()['id']}", json={"name": "Z"}).status_code == 403
+        client.post("/api/auth/logout")
+        assert client.get(f"/api/uploads/{own.id}/file").status_code == 404  # nobody signed in
     finally:
         app.dependency_overrides.clear()

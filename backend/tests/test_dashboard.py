@@ -60,6 +60,6 @@ def test_uploader_sees_dashboard_but_not_contacts(db, officer, hod):
         client.post("/api/auth/login", json={"username": "hod", "password": "password1"})
         r = client.get("/api/dashboard")
         assert r.status_code == 200 and r.json()["by_status"]["New"] == 1
-        assert client.get("/api/contacts").status_code == 403  # counts only, no names
+        assert client.get("/api/today").status_code == 403  # the officer's work list stays his
     finally:
         app.dependency_overrides.clear()

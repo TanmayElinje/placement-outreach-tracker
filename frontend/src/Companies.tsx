@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
-import { api, type Company, type CompanyRow, type Contact } from "./api";
+import { useState } from "react";
+import { api, useLive, type Company, type CompanyRow, type Contact } from "./api";
 import { ContactTable } from "./Contacts";
 
 export function Companies() {
   const [rows, setRows] = useState<CompanyRow[]>([]);
   const [q, setQ] = useState("");
-  useEffect(() => { api<CompanyRow[]>("/companies").then(setRows); }, []);
+  useLive(() => api<CompanyRow[]>("/companies").then(setRows, () => {}), []);
   const shown = rows.filter(r => r.name.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="space-y-4">
@@ -27,9 +27,9 @@ export function Companies() {
 export function CompanyPage({ id }: { id: number }) {
   const [company, setCompany] = useState<Company | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
-  useEffect(() => {
-    api<Company>(`/companies/${id}`).then(setCompany);
-    api<Contact[]>(`/contacts?company_id=${id}`).then(setContacts);
+  useLive(() => {
+    api<Company>(`/companies/${id}`).then(setCompany, () => {});
+    api<Contact[]>(`/contacts?company_id=${id}`).then(setContacts, () => {});
   }, [id]);
   return (
     <div className="space-y-4">

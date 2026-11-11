@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, setOnUnauthorized, setTabAccount, type User } from "./api";
+import { api, useLive, setOnUnauthorized, setTabAccount, tabHeaders, type User } from "./api";
 import { Contacts } from "./Contacts";
 import { ContactPage } from "./ContactPage";
 import { Companies, CompanyPage } from "./Companies";
@@ -7,6 +7,8 @@ import { Admin } from "./Admin";
 import { UploadPage, UploadsPage } from "./Uploads";
 import { Today } from "./Today";
 import { Dashboard } from "./Dashboard";
+
+const IDLE_MS = 10 * 60 * 1000; // same 10 minutes as IDLE_MINUTES in backend/app/services/users.py
 
 // Hash routing (#/contacts/3): no router dependency, no server fallback config.
 function useRoute() {
@@ -22,8 +24,7 @@ function useRoute() {
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [switching, setSwitching] = useState(false); // showing the login form to add another account
-  const signIn = (u: User) => { setTabAccount(u.id); setUser(u); setSwitching(false); };
+  const signIn = (u: User) => { setTabAccount(u.id); setUser(u); };
   const [section, id] = useRoute();
   const [trouble, setTrouble] = useState(false); // server unreachable or erroring
   const [todayCount, setTodayCount] = useState(0);
@@ -32,16 +33,36 @@ export default function App() {
     setOnUnauthorized(() => setUser(null));
     const onTrouble = (e: Event) => setTrouble((e as CustomEvent<boolean>).detail);
     addEventListener("server-trouble", onTrouble);
-    api<User>("/auth/me").then(signIn, e => setUser(e.status === 0 || e.status >= 500 ? undefined : null));
+    // A brand-new tab hasn't picked an account yet, so it always starts at the login page; that's how a second
+    // person signs in in another tab of the same browser. Reloading a tab keeps its account (sessionStorage).
+    if (!tabHeaders()["X-Session-User"]) setUser(null);
+    else api<User>("/auth/me").then(signIn, e => setUser(e.status === 0 || e.status >= 500 ? undefined : null));
     return () => removeEventListener("server-trouble", onTrouble);
   }, []);
 
-  // Number next to "Today" in the menu; refreshed whenever the page changes.
+  // Number next to "Today" in the menu; refreshed when the page changes and every 15 s.
   const isStaff = !!user && user.role !== "uploader";
-  useEffect(() => {
+  useLive(() => {
     if (isStaff) api<{ due: unknown[]; your_move: unknown[]; new: unknown[] }>("/today")
       .then(t => setTodayCount(t.due.length + t.your_move.length + t.new.length), () => {});
   }, [isStaff, section, id]);
+
+  // Log out after 10 minutes without mouse, keyboard or touch activity (the server's login also lapses after
+  // 10 idle minutes; this makes the page show it right away instead of on the next click).
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    if (!user) return;
+    let last = Date.now();
+    const active = () => { last = Date.now(); };
+    const events = ["mousemove", "mousedown", "keydown", "scroll", "touchstart"];
+    events.forEach(e => addEventListener(e, active, { passive: true }));
+    const timer = setInterval(async () => {
+      if (Date.now() - last < IDLE_MS) return;
+      await api("/auth/logout", "POST").catch(() => {});
+      setTabAccount(null); setUser(null); setTimedOut(true);
+    }, 15000);
+    return () => { clearInterval(timer); events.forEach(e => removeEventListener(e, active)); };
+  }, [user]);
 
   const banner = trouble && (
     <div className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900">
@@ -51,15 +72,15 @@ export default function App() {
   );
 
   if (user === undefined) return banner || null;
-  if (!user) return <Login onLogin={signIn} />;
-  if (switching) return <Login onLogin={signIn} onCancel={() => setSwitching(false)} />;
+  if (!user) return <Login onLogin={u => { setTimedOut(false); signIn(u); }}
+    notice={timedOut ? "You were logged out after 10 minutes without activity." : ""} />;
 
   const staff = user.role !== "uploader";
   const groups: [string, [string, string][]][] = staff
     ? [["Daily work", [["today", "Today"], ["contacts", "Contacts"], ["companies", "Companies"]]],
        ["Screenshots", [["upload", "Upload"], ["uploads", "Uploads"]]],
        ["Reports", [["dashboard", "Dashboard"]]]]
-    : [["Overview", [["dashboard", "Dashboard"]]],
+    : [["Overview", [["dashboard", "Dashboard"], ["contacts", "Contacts"], ["companies", "Companies"]]],
        ["Screenshots", [["upload", "Upload"], ["uploads", "My uploads"]]]];
   if (user.role === "admin") groups.push(["Settings", [["admin", "Users"]]]);
   const current = section || (staff ? "today" : "upload");
@@ -81,12 +102,13 @@ export default function App() {
   if (current === "upload") page = <UploadPage staff={staff} />;
   else if (current === "uploads") page = <UploadsPage staff={staff} />;
   else if (current === "dashboard") page = <Dashboard />;
-  else if (!staff) page = <div className="card">Page not found.</div>;
-  else if (current === "today") page = <Today />;
-  else if (current === "contacts" && id) page = <ContactPage key={id} id={Number(id)} />;
-  else if (current === "contacts") page = <Contacts />;
+  // Contacts and companies: everyone can look; only the officer/admin can change anything.
+  else if (current === "contacts" && id) page = <ContactPage key={id} id={Number(id)} readOnly={!staff} />;
+  else if (current === "contacts") page = <Contacts readOnly={!staff} />;
   else if (current === "companies" && id) page = <CompanyPage id={Number(id)} />;
   else if (current === "companies") page = <Companies />;
+  else if (!staff) page = <div className="card">Page not found.</div>;
+  else if (current === "today") page = <Today />;
   else if (current === "admin" && user.role === "admin") page = <Admin />;
   else page = <div className="card">Page not found.</div>;
 
@@ -129,9 +151,6 @@ export default function App() {
           <button className="w-full rounded-lg border border-white/25 px-3 py-1.5 text-violet-100 hover:bg-white/10" onClick={logout}>
             Log out
           </button>
-          <button className="mt-2 w-full text-xs text-violet-300 hover:text-white hover:underline" onClick={() => setSwitching(true)}>
-            Use another account in this tab
-          </button>
         </div>
       </aside>
 
@@ -140,7 +159,6 @@ export default function App() {
         <div className="flex items-center justify-between px-4 pt-3">
           <Brand compact />
           <div className="flex items-center gap-2">
-            <button className="text-xs text-violet-300 underline" onClick={() => setSwitching(true)}>Switch</button>
             <button className="rounded-lg border border-white/25 px-3 py-1 text-sm text-violet-100" onClick={logout}>Log out</button>
           </div>
         </div>
@@ -177,7 +195,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function Login({ onLogin, onCancel }: { onLogin: (u: User) => void; onCancel?: () => void }) {
+function Login({ onLogin, notice }: { onLogin: (u: User) => void; notice: string }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -202,14 +220,9 @@ function Login({ onLogin, onCancel }: { onLogin: (u: User) => void; onCancel?: (
       <label className="block text-sm font-medium text-zinc-700">Password
         <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
       </label>
+      {notice && !error && <p className="rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">{notice}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button className="btn w-full">Log in</button>
-      {onCancel && (
-        <p className="text-center text-xs text-zinc-500">
-          Your other account stays signed in.{" "}
-          <button type="button" className="font-medium text-violet-700 hover:underline" onClick={onCancel}>Go back</button>
-        </p>
-      )}
     </form>
     </div>
   );

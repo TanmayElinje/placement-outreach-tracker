@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, fmtDate, go, STATUSES, todayIST, type CompanyRow, type Contact, type ContactDetail } from "./api";
+import { api, useLive, fmtDate, go, STATUSES, todayIST, type CompanyRow, type Contact, type ContactDetail } from "./api";
 
 
 // Muted colours by stage: grey = not started, violet = in progress, pink = they replied, amber = needs care, stone = paused/finished.
@@ -51,7 +51,7 @@ export function ContactTable({ rows }: { rows: Contact[] }) {
   );
 }
 
-export function Contacts() {
+export function Contacts({ readOnly = false }: { readOnly?: boolean }) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [companyId, setCompanyId] = useState("");
@@ -61,15 +61,17 @@ export function Contacts() {
   const [adding, setAdding] = useState(false);
 
   useEffect(() => { api<CompanyRow[]>("/companies").then(setCompanies); }, []);
-  useEffect(() => {
-    const params = new URLSearchParams();
+  const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (status) params.set("status", status);
     if (companyId) params.set("company_id", companyId);
-    if (stale) params.set("stale", "true");
-    const t = setTimeout(() => api<Contact[]>(`/contacts?${params}`).then(setRows), 200);
+  if (stale) params.set("stale", "true");
+  const fetchRows = () => api<Contact[]>(`/contacts?${params}`).then(setRows, () => {});
+  useEffect(() => {
+    const t = setTimeout(fetchRows, 200); // wait for typing to pause
     return () => clearTimeout(t);
-  }, [q, status, companyId, stale]);
+  }, [`${params}`]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLive(fetchRows, [`${params}`], false);
 
   return (
     <div className="space-y-4">
@@ -87,7 +89,7 @@ export function Contacts() {
           <input type="checkbox" checked={stale} onChange={e => setStale(e.target.checked)} /> Stale requests
         </label>
         <button className="btn-light ml-auto" disabled={!rows?.length} onClick={() => rows && downloadCsv(rows)}>Download CSV</button>
-        <button className="btn" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add contact"}</button>
+        {!readOnly && <button className="btn" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add contact"}</button>}
       </div>
       {adding && <AddContact companies={companies} />}
       {rows && <ContactTable rows={rows} />}

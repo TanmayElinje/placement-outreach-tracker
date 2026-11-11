@@ -75,11 +75,16 @@ Three accounts: the **admin** (the platform's owner), the **placement officer** 
 - Only the admin adds or deletes accounts and changes passwords (**Users** page). Nobody changes their own password; if someone forgets theirs, the admin sets a new one and tells them.
 - An account with uploads, messages or status changes can't be deleted, so the history keeps its names. Untick **Active** instead: that person can no longer log in.
 - The admin can't turn off, demote or delete their own account, so the platform always has an owner.
+- **Auto logout:** after 10 minutes without any mouse, keyboard or touch activity, the tab logs out and the login page says why. The server enforces it too: a login lapses 10 minutes after its last request (`IDLE_MINUTES` in `backend/app/services/users.py`, `IDLE_MS` in `frontend/src/App.tsx`).
+- **Two people in one browser:** a new tab always opens at the login page. Copy the site link into a new tab and sign in there as the other person; each tab keeps its own account, and reloading a tab keeps it signed in.
 - **10 wrong passwords in a row** for a username lock it for 15 minutes (even with the right password). The count is kept in the backend's memory, so restarting the backend clears it.
 
 ## Smaller additions
 
+- **The HoD sees Contacts and Companies** too, view only: every contact's page with its screenshot, status, messages and history, but no buttons to change anything. **My uploads** still lists only the HoD's own uploads, and Today stays the officer's.
+- **Same screenshot twice:** a file that is exactly one sent before (or appears twice in one batch) is refused with "… was already uploaded on 7 Nov 2026 by HoD. Remove it and send the rest." Nothing in that batch is saved; the chosen files stay on the Upload page with every repeat marked **REPEAT**, and **Remove repeats** takes out just those so the rest can be sent. This only catches identical files: a new screenshot of the same profile is still caught later by the same-person check (**Check** → merge). Migration `0007` adds `uploads.sha256` and fingerprints the screenshots already stored.
 - **Today** in the menu shows how many items are on the Today page.
+- **Live refresh:** every page checks for changes every 15 seconds (and when you come back to the tab), so what other people do shows up without reloading. Tabs in the background don't check. These automatic checks don't count as activity, so an untouched tab still logs out after 10 minutes (`useLive` in `frontend/src/api.ts`).
 - **Download CSV** on Contacts saves the contacts currently shown (after search and filters) as a spreadsheet that opens in Excel.
 - If the server can't be reached or has an error, an amber bar at the top says so, with **Try again**, instead of a blank page.
 - Migration `0006` adds database indexes on the columns Today, Contacts and the Dashboard filter by.
@@ -87,7 +92,7 @@ Three accounts: the **admin** (the platform's owner), the **placement officer** 
 
 ## What Phase 5 adds
 
-- **Dashboard** (everyone, including the HoD; it shows counts only, never names): counts of people **contacted** (moved to *Request sent* or *Messaged*), **replied** and **moved offline**, plus **closed by outcome**. Each person is counted once. The **Month** filter (an IST calendar month) shows what happened in that month; leave it empty for all time. **Contacts by status** and **pending connection requests** are always "right now".
+- **Dashboard** (everyone, including the HoD): counts of people **contacted** (moved to *Request sent* or *Messaged*), **replied** and **moved offline**, plus **closed by outcome**. Each person is counted once. The **Month** filter (an IST calendar month) shows what happened in that month; leave it empty for all time. **Contacts by status** and **pending connection requests** are always "right now".
 - Phone-browser fixes: the menu becomes one sideways-scrolling row, the contacts table hides Designation/Updated on narrow screens, and lists no longer flash "No contacts." while loading. All pages fit at 375 px wide with no sideways scrolling of the page.
 
 ## Backups

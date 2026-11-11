@@ -1,4 +1,5 @@
 """Screenshots: save, read with the LLM (with retries), turn people into New contacts."""
+import hashlib
 import logging
 import os
 import threading
@@ -11,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..db import SessionLocal
 from ..models import Contact, ContactUpload, Upload, User
 from . import extraction
-from .contacts import ServiceError, add_contact, find_company, find_same_person, similar_company
+from .contacts import ServiceError, add_contact, ist_date, find_company, find_same_person, similar_company
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +30,40 @@ def image_ext(data: bytes) -> str | None:
     return next((ext for sig, ext in _SIGNATURES.items() if data.startswith(sig)), None)
 
 
+def fingerprint(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class RepeatedUploads(ServiceError):
+    """Some files in the batch were sent before; `repeats` are their positions (0-based) in the batch."""
+    def __init__(self, message: str, repeats: list[int]):
+        super().__init__(message)
+        self.repeats = repeats
+
+
+def check_not_repeated(db: Session, files: list[tuple[str, bytes]]):
+    """Refuse the whole batch if any file is exactly one sent before (or appears twice in this batch), naming
+    every such file so the page can mark them and offer to remove just those.
+    Only byte-identical files: a fresh screenshot of the same profile is caught later by the same-person check."""
+    seen, repeats, reasons = set(), [], []
+    for i, (name, data) in enumerate(files):
+        digest = fingerprint(data)
+        earlier = db.scalar(select(Upload).where(Upload.sha256 == digest).order_by(Upload.id))
+        if earlier:
+            day = ist_date(earlier.created_at).strftime("%d %b %Y").lstrip("0")
+            reasons.append(f"{name} was already uploaded on {day} by {earlier.uploader.name}")
+        elif digest in seen:
+            reasons.append(f"{name} is in this batch twice")
+        else:
+            seen.add(digest)
+            continue
+        repeats.append(i)
+    if repeats:
+        # One line per file (the Upload page shows line breaks).
+        lines = ["Nothing was uploaded; remove the repeats and send the rest."] + [f"• {r}" for r in reasons]
+        raise RepeatedUploads("\n".join(lines), repeats)
+
+
 def save_upload(db: Session, user: User, data: bytes, source: str = "web") -> Upload:
     ext = image_ext(data)
     if not ext:
@@ -38,7 +73,7 @@ def save_upload(db: Session, user: User, data: bytes, source: str = "web") -> Up
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     name = f"{uuid4().hex}.{ext}"
     (UPLOAD_DIR / name).write_bytes(data)
-    upload = Upload(uploaded_by=user.id, file_path=name, source=source)
+    upload = Upload(uploaded_by=user.id, file_path=name, source=source, sha256=fingerprint(data))
     db.add(upload)
     db.commit()
     return upload

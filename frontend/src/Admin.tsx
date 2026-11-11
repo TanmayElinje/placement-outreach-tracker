@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, type Role, type User } from "./api";
+import { useState } from "react";
+import { api, useLive, type Role, type User } from "./api";
 
 const ROLES: [Role, string][] = [["officer", "Placement officer"], ["uploader", "Uploader (HoD)"], ["admin", "Admin (owner)"]];
 
@@ -7,7 +7,7 @@ export function Admin() {
   const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState("");
   const load = () => api<User[]>("/users").then(setUsers);
-  useEffect(() => { load(); }, []);
+  useLive(load, []);
 
   const call = async (fn: () => Promise<unknown>) => {
     setError("");
