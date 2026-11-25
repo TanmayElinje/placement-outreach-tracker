@@ -23,7 +23,7 @@ Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one pha
 - **Scheduler:** APScheduler inside the backend: extraction retries every 5 minutes and the daily auto-close (00:05 IST and at startup). Reminders and the stale filter are worked out from stored dates, not by jobs. The daily 9:30 IST message runs in the bot process.
 - **LLM:** Ollama HTTP API (`/api/chat` with images). Configured by env: `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `qwen2.5vl:7b`), `OLLAMA_TIMEOUT`.
 - **Auth:** username + password (bcrypt), JWT in httpOnly cookie. Roles: `admin`, `officer`, `uploader`.
-- **Packaging:** Docker Compose (postgres, backend, bot, frontend served by nginx; plus Caddy for HTTPS on the public server via `docker-compose.public.yml`). Screenshots in a mounted volume.
+- **Packaging:** Docker Compose (postgres, backend, bot, frontend served by nginx; plus Caddy for HTTPS on the public server via `docker-compose.public.yml`). Screenshots in a mounted volume. On PARAM Shavak (no admin rights, so no Docker) `local.sh` runs the same pieces from a conda env instead, and the backend serves the built website itself (`WEB_DIR`); keep both ways working.
 
 ## Conventions
 

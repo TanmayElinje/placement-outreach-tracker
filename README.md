@@ -18,6 +18,36 @@ Needs: a small always-on Linux VM with Docker (Compose v2), on the office networ
 
 Updating later: copy the new code over and run `docker compose up -d --build`.
 
+No admin rights for Docker on the server (as on PARAM Shavak)? See **Run on Shavak without Docker** below.
+
+## Run on Shavak without Docker
+
+For PARAM Shavak, where our account has no admin rights (no `sudo`, not in the `docker` group). [local.sh](local.sh) runs everything as your own user from a conda env: PostgreSQL, the backend (which then also serves the website, since there's no nginx) and, if a token is set, the Telegram bot. Everything the app stores is in `data/` inside the project folder.
+
+1. **Conda env** with Python, PostgreSQL and Node.js (once):
+   ```bash
+   conda create -y -n outreach-tracker -c conda-forge python=3.12 postgresql=16 nodejs=22
+   conda activate outreach-tracker
+   ```
+   If the env already exists, add what's missing instead: `conda install -y -n outreach-tracker -c conda-forge python=3.12 postgresql=16 nodejs=22`.
+2. **Screenshot reader:** `ollama pull qwen2.5vl:7b` (the model name ends in the letter L).
+3. **Settings:** in the project folder, `cp .env.example .env && nano .env`. Set strong `POSTGRES_PASSWORD`, `JWT_SECRET` and `ADMIN_PASSWORD`, and `OLLAMA_BASE_URL=http://localhost:11434` (Ollama is on the same machine). Leave `TELEGRAM_BOT_TOKEN` empty (IT blocks Telegram). If port 8080 is taken on Shavak, set another `WEB_PORT`. The database listens only on Shavak itself, on port 5433 (`PGPORT` to change it).
+4. **Set up:** `./local.sh setup` (installs the Python packages, builds the website, creates the database; a few minutes).
+5. **Start:** `./local.sh start`. It keeps running after you log out. Open `http://<Shavak IP>:8080` from a laptop on the office network (try each address `hostname -I` shows, except `172.17.0.1`).
+6. **Accounts:** log in as the admin, then add the placement officer and the HoD on **Users**.
+7. **Start after a reboot, and daily backups:** `crontab -e` and add (use the real folder path):
+   ```
+   @reboot cd /home/tanmaye/placement-outreach-tracker && ./local.sh start >> data/logs/cron.log 2>&1
+   30 1 * * * cd /home/tanmaye/placement-outreach-tracker && ./local.sh backup >> backups/backup.log 2>&1
+   ```
+   Cron doesn't need the conda env activated; `setup` remembered where it is.
+
+Other commands: `./local.sh stop`, `./local.sh status`. Logs are in `data/logs/` (`backend.log` first if something's wrong).
+
+Updating later: copy the new code over (`git pull`, or unpack a new zip over the folder; `data/` and `.env` are kept), then `./local.sh stop && ./local.sh setup && ./local.sh start`.
+
+Restore a backup (replaces the current data): `./local.sh restore 2026-12-01`, then `./local.sh start`. To bring data over from a Docker install, copy its `db-….dump` and `screenshots-….tgz` into `backups/` and restore them the same way.
+
 ## Put it on the internet (free Oracle Cloud server)
 
 Use this when the app must be reachable from anywhere, not only the office network. It runs the same Docker setup on an Oracle Cloud "Always Free" server, with free HTTPS from Let's Encrypt (Caddy, in [docker-compose.public.yml](docker-compose.public.yml)). Only ports 80 and 443 are open, and login cookies are sent over HTTPS only.
