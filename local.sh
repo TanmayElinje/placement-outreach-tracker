@@ -9,12 +9,14 @@ cd "$(dirname "$0")"
 ROOT="$PWD"
 DATA="$ROOT/data"
 [ -f "$DATA/env-path" ] && PATH="$(cat "$DATA/env-path"):$PATH"  # so cron finds the conda env's programs
-set -a; . ./.env; set +a
+set -a; . <(tr -d '\r' < .env); set +a  # tr: .env edited or pasted from Windows still works
 
 PGPORT="${PGPORT:-5433}"  # not 5432, in case someone else runs Postgres on this machine
 PORT="${WEB_PORT:-8080}"
 export PGHOST=localhost PGPORT PGUSER=tracker PGPASSWORD="$POSTGRES_PASSWORD"
-export DATABASE_URL="postgresql+psycopg://tracker:$POSTGRES_PASSWORD@localhost:$PGPORT/tracker"
+# Escaped, so a password with @ : / # % still works inside the URL.
+PW_URL=$(python -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["PGPASSWORD"], safe=""))')
+export DATABASE_URL="postgresql+psycopg://tracker:$PW_URL@localhost:$PGPORT/tracker"
 export UPLOAD_DIR="$DATA/screenshots"
 PG="$DATA/postgres"
 
