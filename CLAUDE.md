@@ -12,7 +12,7 @@ Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one pha
 - **No AI message drafting.** The LLM is used only to read screenshots.
 - **Free and self-hosted only.** No paid APIs or SaaS. Telegram Bot API is the only external service.
 - **The app must work when the LLM is down.** Extraction failures never block uploads or manual entry.
-- No inbound internet exposure. The Telegram bot uses long polling.
+- Runs on the office network, or (decided later) on a free Oracle Cloud VM where only Caddy's HTTPS (80/443) is open; see README "Put it on the internet". Nothing else accepts inbound connections; the Telegram bot uses long polling.
 
 ## Stack
 
@@ -23,7 +23,7 @@ Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one pha
 - **Scheduler:** APScheduler inside the backend: extraction retries every 5 minutes and the daily auto-close (00:05 IST and at startup). Reminders and the stale filter are worked out from stored dates, not by jobs. The daily 9:30 IST message runs in the bot process.
 - **LLM:** Ollama HTTP API (`/api/chat` with images). Configured by env: `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `qwen2.5vl:7b`), `OLLAMA_TIMEOUT`.
 - **Auth:** username + password (bcrypt), JWT in httpOnly cookie. Roles: `admin`, `officer`, `uploader`.
-- **Packaging:** Docker Compose (postgres, backend, frontend served by nginx). Screenshots in a mounted volume.
+- **Packaging:** Docker Compose (postgres, backend, bot, frontend served by nginx; plus Caddy for HTTPS on the public server via `docker-compose.public.yml`). Screenshots in a mounted volume.
 
 ## Conventions
 

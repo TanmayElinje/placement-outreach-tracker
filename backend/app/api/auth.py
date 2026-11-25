@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
@@ -15,6 +16,7 @@ router = APIRouter(prefix="/api/auth")
 # X-Session-User header; requests without it (a brand-new tab, <img> tags) use the most recent login.
 PREFIX = "session_"
 LAST = "session_last"
+SECURE = os.environ.get("COOKIE_SECURE") == "1"  # set on the public (https) server: cookies never sent over http
 
 
 def signed_in_users(request: Request, db: Session) -> dict[int, User]:
@@ -59,7 +61,7 @@ admin_only = require("admin")
 
 
 def _set(response: Response, name: str, value: str):
-    response.set_cookie(name, value, httponly=True, samesite="lax", max_age=users.IDLE_MINUTES * 60)
+    response.set_cookie(name, value, httponly=True, samesite="lax", secure=SECURE, max_age=users.IDLE_MINUTES * 60)
 
 
 # Too many wrong passwords for a username -> that username is locked for a while.

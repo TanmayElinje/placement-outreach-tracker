@@ -18,6 +18,52 @@ Needs: a small always-on Linux VM with Docker (Compose v2), on the office networ
 
 Updating later: copy the new code over and run `docker compose up -d --build`.
 
+## Put it on the internet (free Oracle Cloud server)
+
+Use this when the app must be reachable from anywhere, not only the office network. It runs the same Docker setup on an Oracle Cloud "Always Free" server, with free HTTPS from Let's Encrypt (Caddy, in [docker-compose.public.yml](docker-compose.public.yml)). Only ports 80 and 443 are open, and login cookies are sent over HTTPS only.
+
+**What doesn't work there:** the screenshot reader. Ollama runs on PARAM Shavak inside the office network, which the cloud server can't reach. Screenshots still upload and wait to be read; the officer adds the people by hand from the screenshot (the app is built to work like this when the reader is down).
+
+1. **Account:** sign up at [oracle.com/cloud/free](https://www.oracle.com/cloud/free/). A card is needed to verify you; Always Free resources aren't charged. Pick the home region carefully (e.g. India South (Hyderabad) or India West (Mumbai)); it can't be changed later.
+2. **Server:** Compute → Instances → Create instance.
+   - Image: **Ubuntu 24.04**. Shape: **VM.Standard.A1.Flex** (Ampere, Always Free), 2 OCPUs, 12 GB memory. If it says "out of capacity", try again later or another availability domain.
+   - Networking: keep "Assign a public IPv4 address" on. Save the SSH private key it offers.
+   - When it's running, note its **public IP address**.
+3. **Open ports 80 and 443:**
+   - In Oracle: the instance's subnet → Security list → Add ingress rules: source `0.0.0.0/0`, TCP, destination ports `80` and `443`.
+   - On the server too (Oracle's Ubuntu image has its own firewall):
+     ```bash
+     sudo iptables -I INPUT 6 -p tcp -m multiport --dports 80,443 -m state --state NEW -j ACCEPT
+     sudo netfilter-persistent save
+     ```
+4. **Free web address:** sign in at [duckdns.org](https://www.duckdns.org), create a subdomain (e.g. `cdac-outreach`) and set its IP to the server's public IP. The address is then `cdac-outreach.duckdns.org`.
+5. **Docker:** connect with `ssh -i <key file> ubuntu@<public IP>`, then:
+   ```bash
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker ubuntu   # then log out and back in
+   ```
+6. **Code** (the repo is private): on the server run `ssh-keygen -t ed25519` (Enter for every question) and `cat ~/.ssh/id_ed25519.pub`. Add that key on GitHub: repo → Settings → Deploy keys → Add deploy key (read-only). Then:
+   ```bash
+   git clone git@github.com:TanmayElinje/placement-outreach-tracker.git outreach-tracker
+   cd outreach-tracker && cp .env.example .env && nano .env
+   ```
+7. **`.env` on the server:** new strong `POSTGRES_PASSWORD`, `JWT_SECRET` and `ADMIN_PASSWORD` (don't reuse the local ones), and:
+   ```
+   DOMAIN=cdac-outreach.duckdns.org
+   COMPOSE_FILE=docker-compose.yml:docker-compose.public.yml
+   OLLAMA_BASE_URL=http://localhost:11434
+   TELEGRAM_BOT_TOKEN=...
+   TELEGRAM_BOT_USERNAME=...
+   ```
+   `OLLAMA_BASE_URL` points at nothing on purpose (see above). **One bot token = one running bot:** stop the bot on your PC first (`docker compose stop bot`), or Telegram refuses one of them.
+8. **Start:** `docker compose up -d --build` (the first build takes a few minutes). Open `https://cdac-outreach.duckdns.org`; the certificate is fetched automatically on the first visit.
+9. **Accounts:** log in as the admin, add the officer and HoD with strong passwords (the site is public), and send the HoD a Telegram invite.
+10. **Backups:** set up the daily `backup.sh` cron as in **Backups** below, and copy `backups/` off the server now and then.
+
+To bring your existing data instead of starting empty: run `./backup.sh` on the PC (Git Bash), copy the two newest files to the server (`scp -i <key file> backups/<files> ubuntu@<public IP>:outreach-tracker/backups/`), and follow **Restore** below on the server.
+
+Updating later: `git pull && docker compose up -d --build` on the server.
+
 ## Environment variables
 
 | Name | Purpose |
@@ -30,6 +76,7 @@ Updating later: copy the new code over and run `docker compose up -d --build`.
 | `OLLAMA_MODEL` | Vision model name (default `qwen2.5vl:7b`; pull it on the Ollama host with `ollama pull qwen2.5vl:7b`) |
 | `OLLAMA_TIMEOUT` | Seconds to wait for one screenshot (default 120) |
 | `TELEGRAM_BOT_TOKEN` | From @BotFather. Empty = no bot (the `bot` container exits quietly). |
+| `DOMAIN`, `COMPOSE_FILE` | Public server only; see **Put it on the internet**. |
 | `TELEGRAM_BOT_USERNAME` | The bot's username without `@`. Optional; lets the Users page show a one-tap `t.me/...?start=CODE` link. |
 
 Screenshots are stored in the `screenshots` Docker volume; the database in `pgdata`.

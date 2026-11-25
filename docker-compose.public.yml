@@ -1,0 +1,21 @@
+# Public server (e.g. an Oracle Cloud free VM): Caddy in front with free automatic HTTPS (Let's Encrypt).
+# Turn it on by adding to .env:  COMPOSE_FILE=docker-compose.yml:docker-compose.public.yml
+# then plain `docker compose up -d --build` (and backup.sh) use both files.
+services:
+  caddy:
+    image: caddy:2-alpine
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to frontend:80
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]  # keeps the certificate across restarts
+    depends_on: [frontend]
+    restart: unless-stopped
+
+  frontend:
+    ports: !reset []  # only reachable through Caddy (https), not on plain http :8080
+
+  backend:
+    environment:
+      COOKIE_SECURE: "1"
+
+volumes:
+  caddy:
