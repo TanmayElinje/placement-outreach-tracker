@@ -1,5 +1,6 @@
 """Dashboard numbers (SPEC §10.1 #8). Activity counts come from status history, so a month shows
-what happened in that month; the status breakdown is always "right now"."""
+what happened in that month; the status breakdown is where everyone stood at the end of that month
+(right now for the current month or all time)."""
 from datetime import date, datetime, timezone
 
 from sqlalchemy import distinct, func, select
@@ -35,7 +36,14 @@ def dashboard(db: Session, month: str | None = None) -> dict:
 
     closed = dict(db.execute(select(Contact.closed_outcome, func.count()).where(Contact.status == "Closed", *closed_period)
                              .group_by(Contact.closed_outcome)).all())
-    by_status = dict(db.execute(select(Contact.status, func.count()).group_by(Contact.status)).all())
+    if month:
+        # Each person's last status change before the month ended (history ids grow with time).
+        last = (select(func.max(StatusHistory.id)).join(Contact, Contact.id == StatusHistory.contact_id)
+                .where(StatusHistory.changed_at < end).group_by(StatusHistory.contact_id))
+        rows = select(StatusHistory.to_status, func.count()).where(StatusHistory.id.in_(last)).group_by(StatusHistory.to_status)
+    else:
+        rows = select(Contact.status, func.count()).group_by(Contact.status)
+    by_status = dict(db.execute(rows).all())
     return {
         "month": month,
         "contacted": reached(*CONTACTED),

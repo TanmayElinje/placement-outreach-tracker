@@ -222,7 +222,7 @@ Notes:
 
 ## What Phase 5 adds
 
-- **Dashboard** (everyone, including the HoD): counts of people **contacted** (moved to *Request sent* or *Messaged*), **replied** and **moved offline**, plus **closed by outcome**. Each person is counted once. The **Month** filter (an IST calendar month) shows what happened in that month. It opens on the current month, so the figures start afresh each month; **All time** shows everything. **Contacts by status** and **pending connection requests** are always "right now".
+- **Dashboard** (everyone, including the HoD): counts of people **contacted** (moved to *Request sent* or *Messaged*), **replied** and **moved offline**, plus **closed by outcome**. Each person is counted once. The **Month** filter (an IST calendar month) shows what happened in that month. It opens on the current month, so the figures start afresh each month; **All time** shows everything. **Contacts by status** and **pending connection requests** show where everyone stood at the end of that month (right now for the current month and for all time).
 - Phone-browser fixes: the menu becomes one sideways-scrolling row, the contacts table hides Designation/Updated on narrow screens, and lists no longer flash "No contacts." while loading. All pages fit at 375 px wide with no sideways scrolling of the page.
 
 ## Backups

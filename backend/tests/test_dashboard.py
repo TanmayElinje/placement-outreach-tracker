@@ -1,4 +1,4 @@
-"""Dashboard counts: activity by month (IST) from status history, status breakdown right now."""
+"""Dashboard counts: activity by month (IST) from status history, status breakdown at the end of the month."""
 from datetime import datetime, timezone
 
 import pytest
@@ -40,7 +40,12 @@ def test_dashboard(db, officer, monkeypatch):
     assert (everything["contacted"], everything["replied"], everything["moved_offline"]) == (3, 1, 1)
     assert everything["by_status"] == {"New": 0, "Request sent": 1, "Connected": 0, "Messaged": 0, "Replied": 0,
                                        "Moved offline": 1, "On hold": 0, "Closed": 1}
-    assert everything["pending_requests"] == 1 == nov["pending_requests"]  # always "right now"
+    assert everything["pending_requests"] == 1 == nov["pending_requests"]
+    # Status counts: where everyone stood when the month ended.
+    assert {k: v for k, v in oct_["by_status"].items() if v} == {"New": 1, "Messaged": 1, "Replied": 1}
+    assert oct_["pending_requests"] == 0  # C's request went out on 1 Nov
+    assert nov["by_status"] == everything["by_status"]
+    assert sum(dashboard(db, "2026-09")["by_status"].values()) == 0  # nobody added yet
 
 
 def test_bad_month(db):

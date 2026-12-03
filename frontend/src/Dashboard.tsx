@@ -45,6 +45,8 @@ export function Dashboard() {
     ? new Date(month + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" })
     : "all time";
 
+  const asOf = month && month !== thisMonth ? `end of ${period}` : "right now";
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -59,11 +61,11 @@ export function Dashboard() {
         <Tile label="Contacted" value={n.contacted} hint="Request sent or messaged" />
         <Tile label="Replied" value={n.replied} />
         <Tile label="Moved offline" value={n.moved_offline} />
-        <Tile label="Pending requests" value={n.pending_requests} hint="Right now, any month" />
+        <Tile label="Pending requests" value={n.pending_requests} hint={asOf[0].toUpperCase() + asOf.slice(1)} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Counts title={`Closed (${period}), by outcome`} rows={n.closed_by_outcome} />
-        <Counts title="Contacts by status right now" rows={n.by_status} />
+        <Counts title={`Contacts by status, ${asOf}`} rows={n.by_status} />
       </div>
     </div>
   );
