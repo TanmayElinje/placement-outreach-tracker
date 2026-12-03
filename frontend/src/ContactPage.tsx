@@ -138,7 +138,15 @@ function Summary({ c, save, readOnly }: { c: ContactDetail; save: (f: object) =>
               <h1 className="text-2xl font-bold tracking-tight">{c.name}</h1>
               <StatusBadge c={c} />
             </div>
-            {!editing && !readOnly && <button className="text-sm font-medium text-violet-700 hover:underline" onClick={() => setEditing(true)}>Edit details</button>}
+            {!editing && !readOnly && (
+              <div className="flex gap-4">
+                <button className="text-sm font-medium text-violet-700 hover:underline" onClick={() => setEditing(true)}>Edit details</button>
+                <button className="text-sm font-medium text-red-700 hover:underline" onClick={() => {
+                  if (!confirm(`Delete ${c.name}? Their messages and status history are deleted too. This can't be undone.`)) return;
+                  api(`/contacts/${c.id}`, "DELETE").then(() => go("/contacts"), e => alert(e.message));
+                }}>Delete</button>
+              </div>
+            )}
           </div>
           <p className="mt-0.5 text-zinc-600">
             {c.designation && <>{c.designation} @ </>}

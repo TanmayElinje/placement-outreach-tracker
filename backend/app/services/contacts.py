@@ -183,6 +183,19 @@ def resolve_company_suggestion(db: Session, contact: Contact, accept: bool) -> C
     return contact
 
 
+def delete_contact(db: Session, contact: Contact):
+    """Remove a contact added by mistake (or a leftover duplicate) with its messages and status history.
+    The screenshot it came from stays."""
+    cid, company = contact.id, contact.company
+    db.execute(update(Contact).where(Contact.duplicate_of_id == cid).values(duplicate_of_id=None))
+    for table in (Interaction, StatusHistory, ContactUpload):
+        db.execute(delete(table).where(table.contact_id == cid))
+    db.expire(contact, ["history", "interactions", "uploads"])
+    db.delete(contact)
+    _delete_company_if_empty(db, company)
+    db.commit()
+
+
 def resolve_duplicate(db: Session, contact: Contact, same_person: bool) -> Contact:
     """Officer answers "Is this the same person as <older contact>?". If yes, the older contact is kept,
     gets this one's screenshots ("also uploaded by") and messages, and this one is deleted.

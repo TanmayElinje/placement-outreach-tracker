@@ -64,6 +64,12 @@ def update_contact(contact_id: int, body: ContactPatch, db: Session = Depends(ge
     return svc.update_contact(db, _contact(db, contact_id), body.model_dump(exclude_unset=True))
 
 
+@router.delete("/contacts/{contact_id}")
+def delete_contact(contact_id: int, db: Session = Depends(get_db)):
+    svc.delete_contact(db, _contact(db, contact_id))
+    return {"ok": True}
+
+
 @router.post("/contacts/{contact_id}/status", response_model=StatusOut)
 def change_status(contact_id: int, body: StatusIn, user: User = Depends(staff), db: Session = Depends(get_db)):
     contact = _contact(db, contact_id)

@@ -139,3 +139,34 @@ def test_correcting_company_removes_the_misread_one(db, officer):
     c = svc.create_contact(db, officer, "Asha Rao", "Thane, Maharashtra, India")
     svc.update_contact(db, c, {"company": "Infosys"})
     assert [co.name for co in db.query(Company).all()] == ["Infosys"]
+
+
+def test_delete_contact(db, officer, hod):
+    from app.models import Company, Contact, Upload
+    from app.services import uploads
+    upload = Upload(uploaded_by=hod.id, file_path="x.png", sha256="x")
+    db.add(upload)
+    db.commit()
+    keep = svc.create_contact(db, officer, "Karishma Mahajan", "ScatterPie Analytics")
+    extra = uploads.add_person(db, upload, "Karishma Mahajan", "Analyst", "")  # the reader missed the company
+    db.commit()
+    assert extra.duplicate_of_id == keep.id
+    svc.add_interaction(db, extra, officer, "sent", "hello")
+    svc.change_status(db, extra, "Messaged", officer)
+    keep.duplicate_of_id = extra.id  # something pointing at the one we delete
+    db.commit()
+
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+    try:
+        client.post("/api/auth/login", json={"username": "hod", "password": "password1"})
+        assert client.delete(f"/api/contacts/{extra.id}").status_code == 403  # the HoD only looks
+        client.post("/api/auth/login", json={"username": "officer", "password": "password1"})
+        assert client.delete(f"/api/contacts/{extra.id}").status_code == 200
+        assert client.delete(f"/api/contacts/{extra.id}").status_code == 404
+    finally:
+        app.dependency_overrides.clear()
+    db.expire_all()
+    assert [c.id for c in db.query(Contact)] == [keep.id] and keep.duplicate_of_id is None
+    assert [c.name for c in db.query(Company)] == ["ScatterPie Analytics"]  # empty "Unknown" company went too
+    assert db.get(Upload, upload.id)  # the screenshot stays
