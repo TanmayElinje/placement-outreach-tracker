@@ -93,6 +93,16 @@ class HistoryOut(Orm):
     changed_by_name: str | None  # None = done by the app (auto-close)
 
 
+class UploadBrief(Orm):
+    id: int
+    uploaded_by_name: str
+    source: str
+    extraction_status: str
+    error: str | None
+    unclear: bool
+    created_at: datetime
+
+
 class ContactBrief(Orm):
     id: int
     name: str
@@ -102,6 +112,11 @@ class ContactBrief(Orm):
     closed_outcome: str | None
 
 
+class DuplicateOf(ContactBrief):
+    created_at: datetime
+    uploads: list[UploadBrief]  # empty = added by hand
+
+
 class ContactOut(ContactBrief):
     profile_url: str | None
     offline_note: str | None
@@ -109,7 +124,7 @@ class ContactOut(ContactBrief):
     search_url: str
     search_name_url: str
     google_url: str
-    duplicate_of: ContactBrief | None
+    duplicate_of: DuplicateOf | None
     suggested_company: CompanyOut | None
     follow_up_on: date | None
     next_reminder_on: date | None
@@ -117,16 +132,6 @@ class ContactOut(ContactBrief):
     nudge_count: int
     stale: bool
     status_changed_at: datetime
-
-
-class UploadBrief(Orm):
-    id: int
-    uploaded_by_name: str
-    source: str
-    extraction_status: str
-    error: str | None
-    unclear: bool
-    created_at: datetime
 
 
 class UploadOut(UploadBrief):

@@ -151,12 +151,17 @@ def create_contact(db: Session, user: User, name: str, company: str, designation
     return contact
 
 
+UNKNOWN = "Unknown"  # company name when the screenshot didn't show one
+
+
 def find_same_person(db: Session, contact: Contact) -> Contact | None:
-    """Oldest other contact with the same name at the same (or suggested) company (SPEC §8)."""
-    company_ids = {contact.company_id, contact.suggested_company_id} - {None}
-    return db.scalar(select(Contact).where(
-        Contact.id != contact.id, func.lower(Contact.name) == contact.name.lower(),
-        Contact.company_id.in_(company_ids)).order_by(Contact.id))
+    """Oldest other contact with the same name at the same (or suggested) company (SPEC §8).
+    If either company is Unknown (the reader missed it), the same name is enough to ask."""
+    same = [Contact.id != contact.id, func.lower(Contact.name) == contact.name.lower()]
+    if contact.company.name != UNKNOWN:
+        company_ids = {contact.company_id, contact.suggested_company_id} - {None}
+        same.append(or_(Contact.company_id.in_(company_ids), Contact.company.has(Company.name == UNKNOWN)))
+    return db.scalar(select(Contact).where(*same).order_by(Contact.id))
 
 
 def _delete_company_if_empty(db: Session, company: Company):

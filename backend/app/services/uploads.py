@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..db import SessionLocal
 from ..models import Contact, ContactUpload, Upload, User
 from . import extraction
-from .contacts import ServiceError, add_contact, ist_date, find_company, find_same_person, similar_company
+from .contacts import UNKNOWN, ServiceError, add_contact, ist_date, find_company, find_same_person, similar_company
 
 log = logging.getLogger(__name__)
 
@@ -89,7 +89,7 @@ def add_person(db: Session, upload: Upload, name: str, designation: str, company
     Doesn't commit."""
     # LinkedIn's top card reads "Company · School"; keep only the company (in case the reader didn't).
     # "Company + 1 more" (more jobs) -> "Company".
-    company = re.sub(r"\s*\+\s*\d+\s+more$", "", company.split(" · ")[0].strip())[:300] or "Unknown"
+    company = re.sub(r"\s*\+\s*\d+\s+more$", "", company.split(" · ")[0].strip())[:300] or UNKNOWN
     suggestion = None if find_company(db, company) else similar_company(db, company)
     contact = add_contact(db, upload.uploader, name[:200], company, designation[:300])
     contact.suggested_company_id = suggestion.id if suggestion else None

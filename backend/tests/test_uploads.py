@@ -139,6 +139,21 @@ def test_duplicate_flag_and_merge(db, officer, hod, monkeypatch):
     assert [i.text for i in kept.interactions] == ["hello"]
 
 
+def test_duplicate_when_reader_missed_the_company(db, officer, hod, monkeypatch):
+    first = csvc.create_contact(db, officer, "Karishma Mahajan", "ScatterPie Analytics")
+    other = csvc.create_contact(db, officer, "Karishma Mahajan", "Infosys")  # same name, another company
+    fake_llm(monkeypatch, ([Person("Karishma Mahajan", "Analyst", "")], False),
+             ([Person("Karishma Mahajan", "Analyst", "Wipro")], False))
+    upload = svc.save_upload(db, hod, PNG)
+    svc.process(db, upload)
+    dup = upload.contacts[0]
+    assert dup.company.name == "Unknown" and dup.duplicate_of_id == first.id  # oldest same name
+    upload2 = svc.save_upload(db, hod, PNG + b"2")
+    svc.process(db, upload2)
+    assert upload2.contacts[0].duplicate_of_id == dup.id  # a known company matches an earlier Unknown one
+    assert other.id
+
+
 def test_merge_records_also_uploaded_by(db, officer, hod, monkeypatch):
     fake_llm(monkeypatch, ([Person("Priya", "", "Infosys")], False), ([Person("Priya", "", "Infosys")], False))
     u1 = svc.save_upload(db, hod, PNG)

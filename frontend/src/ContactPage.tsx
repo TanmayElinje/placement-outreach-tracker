@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, useLive, openedFrom, ApiError, fmtDate, fmtDay, go, OUTCOMES, STATUSES, todayIST, type ContactDetail,
-  type StatusResult, type Suggestion } from "./api";
+  type StatusResult, type Suggestion, type UploadBrief } from "./api";
 import { StatusBadge } from "./Contacts";
 import { Screenshot } from "./Screenshot";
 
@@ -88,8 +88,8 @@ export function ContactPage({ id, readOnly = false }: { id: number; readOnly?: b
       )}
       {!readOnly && c.duplicate_of && (
         <Question
-          text={<>This may be the same person as <a className="link" href={`#/contacts/${c.duplicate_of.id}`}>{c.duplicate_of.name}</a>{" "}
-            ({c.duplicate_of.company.name}, {c.duplicate_of.status}).</>}
+          text={<>This looks like a duplicate of <a className="link" href={`#/contacts/${c.duplicate_of.id}`}>{c.duplicate_of.name}</a>{" "}
+            ({c.duplicate_of.company.name}, {c.duplicate_of.status}), first added {addedWhen(c.duplicate_of)}.</>}
           yes="Same person: merge" no="Different people"
           answer={async yes => {
             const kept = await api<ContactDetail>(`/contacts/${id}/duplicate`, "POST", { yes }).catch(e => { setError({ msg: e.message }); return null; });
@@ -381,4 +381,11 @@ function Question({ text, yes, no, answer }: { text: React.ReactNode; yes: strin
       </div>
     </div>
   );
+}
+
+// "on 28 Nov 2026, 4:10 pm from a screenshot by HoD on Telegram" / "... added by hand"
+function addedWhen(d: { created_at: string; uploads: UploadBrief[] }) {
+  const u = d.uploads[0];
+  if (!u) return `on ${fmtDate(d.created_at)}, by hand`;
+  return `on ${fmtDate(u.created_at)} from a screenshot by ${u.uploaded_by_name} ${u.source === "telegram" ? "on Telegram" : "on the website"}`;
 }
