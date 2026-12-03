@@ -84,6 +84,14 @@ def save_upload(db: Session, user: User, data: bytes, source: str = "web") -> Up
     return upload
 
 
+def listed(upload: Upload) -> bool:
+    """Shown on Uploads unless nobody from it is left: everyone was deleted, or merged into a person who came
+    from an earlier screenshot (a duplicate). Screenshots still being read or that couldn't be read stay."""
+    if upload.extraction_status != "done":
+        return True
+    return any(c.uploads[0].id == upload.id for c in upload.contacts)
+
+
 def file_path(upload: Upload) -> Path:
     return UPLOAD_DIR / upload.file_path
 

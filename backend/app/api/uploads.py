@@ -42,7 +42,7 @@ def list_uploads(ids: str | None = None, user: User = Depends(current_user), db:
         stmt = stmt.where(Upload.uploaded_by == user.id)
     if ids:
         stmt = stmt.where(Upload.id.in_([int(i) for i in ids.split(",") if i.isdigit()]))
-    return db.scalars(stmt).all()
+    return [u for u in db.scalars(stmt) if svc.listed(u)]
 
 
 @router.get("/{upload_id}/file")

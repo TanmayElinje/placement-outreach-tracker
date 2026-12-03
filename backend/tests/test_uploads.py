@@ -240,3 +240,17 @@ def test_screenshot_can_be_sent_again_after_its_people_are_deleted(db, officer, 
         svc.check_not_repeated(db, [("again.png", PNG)])
     csvc.delete_contact(db, upload.contacts[0])
     svc.check_not_repeated(db, [("again.png", PNG)])  # nobody left from it: fine to send again
+
+
+def test_uploads_list_hides_deleted_and_merged(db, officer, hod, monkeypatch):
+    fake_llm(monkeypatch, ([Person("A One", "x", "Acme")], False), ([Person("A One", "x", "Acme")], False),
+             ([Person("B Two", "x", "Acme")], False))
+    first, dup, gone = (svc.save_upload(db, hod, PNG + bytes([i])) for i in range(3))
+    for u in (first, dup, gone):
+        svc.process(db, u)
+    unread = svc.save_upload(db, hod, PNG + b"9")
+    assert all(svc.listed(u) for u in (first, dup, gone, unread))
+    csvc.resolve_duplicate(db, dup.contacts[0], True)  # same person as in `first`
+    csvc.delete_contact(db, gone.contacts[0])
+    db.expire_all()
+    assert [svc.listed(u) for u in (first, dup, gone, unread)] == [True, False, False, True]
