@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
@@ -45,11 +45,15 @@ class RepeatedUploads(ServiceError):
 def check_not_repeated(db: Session, files: list[tuple[str, bytes]]):
     """Refuse the whole batch if any file is exactly one sent before (or appears twice in this batch), naming
     every such file so the page can mark them and offer to remove just those.
-    Only byte-identical files: a fresh screenshot of the same profile is caught later by the same-person check."""
+    Only byte-identical files: a fresh screenshot of the same profile is caught later by the same-person check.
+    An earlier copy whose people were all deleted doesn't count, so it can be sent again."""
     seen, repeats, reasons = set(), [], []
     for i, (name, data) in enumerate(files):
         digest = fingerprint(data)
-        earlier = db.scalar(select(Upload).where(Upload.sha256 == digest).order_by(Upload.id))
+        earlier = db.scalar(select(Upload).where(
+            Upload.sha256 == digest,
+            or_(Upload.extraction_status == "pending", exists().where(ContactUpload.upload_id == Upload.id)))
+            .order_by(Upload.id))
         if earlier:
             day = ist_date(earlier.created_at).strftime("%d %b %Y").lstrip("0")
             reasons.append(f"{name} was already uploaded on {day} by {earlier.uploader.name}")

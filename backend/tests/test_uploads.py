@@ -228,3 +228,15 @@ def test_school_after_dot_is_not_part_of_company(db, hod):
     assert c.company.name == "First Advantage"
     c = svc.add_person(db, upload, "Karan M", "Analyst", "Acme Analytics + 1 more · Some Institute")
     assert c.company.name == "Acme Analytics"
+
+
+def test_screenshot_can_be_sent_again_after_its_people_are_deleted(db, officer, hod, monkeypatch):
+    fake_llm(monkeypatch, ([Person("Karishma Mahajan", "Analyst", "ScatterPie Analytics")], False))
+    upload = svc.save_upload(db, hod, PNG)
+    with pytest.raises(svc.RepeatedUploads):  # still being read: a repeat
+        svc.check_not_repeated(db, [("again.png", PNG)])
+    svc.process(db, upload)
+    with pytest.raises(svc.RepeatedUploads):  # has a person: a repeat
+        svc.check_not_repeated(db, [("again.png", PNG)])
+    csvc.delete_contact(db, upload.contacts[0])
+    svc.check_not_repeated(db, [("again.png", PNG)])  # nobody left from it: fine to send again
