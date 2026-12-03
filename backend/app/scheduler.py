@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from .db import SessionLocal
+from .services import inbox
 from .services.contacts import auto_close_due
 from .services.uploads import run_pending
 
@@ -20,3 +21,6 @@ def _auto_close():
 # the server was off at midnight.
 scheduler.add_job(_auto_close, "cron", hour=0, minute=5, id="auto_close")
 scheduler.add_job(_auto_close, "date", run_date=datetime.now(timezone.utc), id="auto_close_startup")
+
+# Screenshots sent from outside the office (Telegram -> Google Drive), when DRIVE_INBOX_URL is set.
+scheduler.add_job(inbox.pull, "interval", minutes=5, id="drive_inbox", next_run_time=datetime.now(timezone.utc))

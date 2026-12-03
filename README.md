@@ -31,7 +31,7 @@ For PARAM Shavak, where our account has no admin rights (no `sudo`, not in the `
    ```
    If the env already exists, add what's missing instead: `conda install -y -n outreach-tracker -c conda-forge python=3.12 postgresql=16 nodejs=22`.
 2. **Screenshot reader:** `ollama pull qwen2.5vl:7b` (the model name ends in the letter L).
-3. **Settings:** in the project folder, `cp .env.example .env && nano .env`. Set strong `POSTGRES_PASSWORD`, `JWT_SECRET` and `ADMIN_PASSWORD`, and `OLLAMA_BASE_URL=http://localhost:11434` (Ollama is on the same machine). Leave `TELEGRAM_BOT_TOKEN` empty for now; IT blocks Telegram, so the bot needs the relay in **Telegram on Shavak, through Cloudflare** below. If port 8080 is taken on Shavak, set another `WEB_PORT`. The database listens only on Shavak itself, on port 5433 (`PGPORT` to change it).
+3. **Settings:** in the project folder, `cp .env.example .env && nano .env`. Set strong `POSTGRES_PASSWORD`, `JWT_SECRET` and `ADMIN_PASSWORD`, and `OLLAMA_BASE_URL=http://localhost:11434` (Ollama is on the same machine). Leave `TELEGRAM_BOT_TOKEN` empty (IT blocks Telegram); for screenshots from outside the office see **Screenshots from outside the office** below. If port 8080 is taken on Shavak, set another `WEB_PORT`. The database listens only on Shavak itself, on port 5433 (`PGPORT` to change it).
 4. **Set up:** `./local.sh setup` (installs the Python packages, builds the website, creates the database; a few minutes).
 5. **Start:** `./local.sh start`. It keeps running after you log out. Open `http://<Shavak IP>:8080` from a laptop on the office network (try each address `hostname -I` shows, except `172.17.0.1`).
 6. **Accounts:** log in as the admin, then add the placement officer and the HoD on **Users**.
@@ -48,17 +48,25 @@ Updating later: copy the new code over (`git pull`, or unpack a new zip over the
 
 Restore a backup (replaces the current data): `./local.sh restore 2026-12-01`, then `./local.sh start`. To bring data over from a Docker install, copy its `db-….dump` and `screenshots-….tgz` into `backups/` and restore them the same way.
 
-### Telegram on Shavak, through Cloudflare
+### Screenshots from outside the office (Telegram + Google Drive)
 
-So the HoD can send screenshots from his phone anywhere, while the app stays on the office network. IT blocks `api.telegram.org`, so the bot reaches Telegram through a tiny free Cloudflare Worker ([telegram-relay/worker.js](telegram-relay/worker.js)) that passes its requests on. Nothing new is opened on Shavak; it only makes outbound HTTPS requests, as before. Everything the bot does (cards, buttons, the 9:30 message) works as usual. **Check with IT first:** this sends Telegram traffic past their block.
+So the HoD can send screenshots from his phone anywhere, while the app stays on Shavak. A separate Telegram bot runs as a free Google Apps Script ([drive-inbox/Code.gs](drive-inbox/Code.gs)) on a Google account. It saves what he sends into a Drive folder, **Outreach inbox**, and replies "Got it". Every 5 minutes Shavak fetches new files from there, adds them as his uploads and reads them. Shavak only talks to Google; Telegram traffic never touches the office network. The bot can't show cards or results (it can't reach the app); he sees those on the website at the office.
 
-1. **Can Shavak reach Cloudflare?** On Shavak: `curl -sI https://workers.dev | head -1`. Any `HTTP/...` line means yes. A timeout means this won't work.
-2. **Worker:** sign in at [dash.cloudflare.com](https://dash.cloudflare.com) (free account, no card) → Workers & Pages → Create → Worker. Name it e.g. `outreach-relay` → Deploy → Edit code. Paste in [telegram-relay/worker.js](telegram-relay/worker.js). Replace `PUT-BOT-ID-HERE` with the number before the `:` in the bot token (only your bot can use the relay). Deploy. Note the address, e.g. `https://outreach-relay.<you>.workers.dev`.
-3. **`.env` on Shavak:** set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `TELEGRAM_API_URL=https://outreach-relay.<you>.workers.dev`.
-4. `./local.sh stop && ./local.sh start`. Then `./local.sh status` shows `bot: running`, and `data/logs/bot.log` has no errors. Send the bot `/help` from your phone.
-5. **One token = one running bot:** stop the bot anywhere else (`docker compose stop bot` on the PC).
+Before starting: Shavak must be able to reach Google (`curl -sI https://script.google.com | head -1` shows an `HTTP/...` line), and the office must be fine with the screenshots passing through a Google account (each is moved to the Drive bin once fetched; Drive empties the bin after 30 days).
 
-Free Workers allow 100,000 requests a day; the bot uses about 9,000.
+1. **New bot:** in Telegram, @BotFather → `/newbot` (e.g. "CDAC outreach inbox"). Copy the token. Use a new bot, not the one in `TELEGRAM_BOT_TOKEN`: one bot can't be checked from two places.
+2. **Script:** signed in to the Google account, go to [script.google.com](https://script.google.com) → New project. Replace the code with [drive-inbox/Code.gs](drive-inbox/Code.gs) and save.
+3. **Settings:** Project Settings (gear) → Script properties → add:
+   - `BOT_TOKEN`: the new bot's token
+   - `KEY`: a long random password (e.g. from `openssl rand -hex 24`)
+   - `ALLOWED_CHATS`: leave empty for now
+4. **Start it:** back in the editor, choose `setup` in the function list → Run → allow access. It now checks Telegram every minute.
+5. **Let the HoD in:** he sends anything to the new bot; it replies with his chat number. Put that in `ALLOWED_CHATS` (several: separated by commas). Everyone else is turned away.
+6. **Web address for Shavak:** Deploy → New deployment → type **Web app**; Execute as **Me**, Who has access **Anyone** (the `KEY` keeps others out) → Deploy. Copy the web app URL. After changing the code later: Deploy → Manage deployments → edit → New version, so the URL stays the same.
+7. **`.env` on Shavak:** `DRIVE_INBOX_URL=<web app URL>`, `DRIVE_INBOX_KEY=<the KEY>`, `DRIVE_INBOX_USER=<the HoD's username in the app>`. Then `./local.sh stop && ./local.sh start`.
+8. **Try it:** send the bot a screenshot. Within 5 minutes it's on Uploads under the HoD's name. If not, look in `data/logs/backend.log` for "Drive inbox".
+
+If Shavak is off, the screenshots wait in Drive. Telegram keeps unchecked messages for 24 hours, and the script checks every minute, so nothing is lost while Google is up.
 
 ## Put it on the internet (free Oracle Cloud server)
 
@@ -120,7 +128,7 @@ Updating later: `git pull && docker compose up -d --build` on the server.
 | `TELEGRAM_BOT_TOKEN` | From @BotFather. Empty = no bot (the `bot` container exits quietly). |
 | `DOMAIN`, `COMPOSE_FILE` | Public server only; see **Put it on the internet**. |
 | `TELEGRAM_BOT_USERNAME` | The bot's username without `@`. Optional; lets the Users page show a one-tap `t.me/...?start=CODE` link. |
-| `TELEGRAM_API_URL` | Only where `api.telegram.org` is blocked: the Cloudflare relay's address (see **Telegram on Shavak, through Cloudflare**). Empty = talk to Telegram directly. |
+| `DRIVE_INBOX_URL`, `DRIVE_INBOX_KEY`, `DRIVE_INBOX_USER` | Screenshots from outside the office, via Telegram + Google Drive: the Apps Script web app URL, its `KEY`, and the username whose uploads they become. Empty = off. |
 
 Screenshots are stored in the `screenshots` Docker volume; the database in `pgdata`.
 
