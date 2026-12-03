@@ -17,8 +17,10 @@ List every person shown. For each person give:
 - company: their current company
 A headline like "Talent Acquisition Lead at Infosys" means designation "Talent Acquisition Lead", company "Infosys".
 The company is only where they work now. Never use a school, college, university, institute they studied at, or a
-location (city, state, country) as the company. On a profile the line under the headline often reads
-"Company · School"; the company is only the part before the "·". If you cannot see their employer, use "".
+location (city, state, country) as the company. On a profile, when the headline has no "at Company", the
+company is on the line under the headline, which reads "Company · School" or "Company + 1 more · School"
+(e.g. "Acme Analytics + 1 more · City University" means company "Acme Analytics"). Use that line.
+If you cannot see their employer anywhere, use "".
 Use "" for anything you cannot see. Do not guess or invent people.
 Set "unclear" to true if the image is blurry, cut off, or you are not sure you read it correctly."""
 

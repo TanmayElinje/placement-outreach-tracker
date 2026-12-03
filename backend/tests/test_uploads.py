@@ -211,3 +211,5 @@ def test_school_after_dot_is_not_part_of_company(db, hod):
     upload = svc.save_upload(db, hod, PNG)
     c = svc.add_person(db, upload, "Pankaj K", "Engineer", "First Advantage · Centre for Development of Advanced Computing (C-DAC)")
     assert c.company.name == "First Advantage"
+    c = svc.add_person(db, upload, "Karan M", "Analyst", "Acme Analytics + 1 more · Some Institute")
+    assert c.company.name == "Acme Analytics"
