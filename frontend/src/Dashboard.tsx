@@ -35,7 +35,9 @@ function Counts({ title, rows }: { title: string; rows: Record<string, number> }
 }
 
 export function Dashboard() {
-  const [month, setMonth] = useState("");  // "" = all time
+  // Opens on this month (IST), so the figures start afresh each month. "" = all time.
+  const thisMonth = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
   const [n, setN] = useState<Numbers | null>(null);
   useLive(() => api<Numbers>(`/dashboard${month ? `?month=${month}` : ""}`).then(setN, () => {}), [month]);
   if (!n) return null;
@@ -49,6 +51,7 @@ export function Dashboard() {
         <label className="ml-auto flex items-center gap-2 text-sm">Month
           <input type="month" className="input w-auto" value={month} onChange={e => setMonth(e.target.value)} />
         </label>
+        {month !== thisMonth && <button className="btn-light" onClick={() => setMonth(thisMonth)}>This month</button>}
         {month && <button className="btn-light" onClick={() => setMonth("")}>All time</button>}
       </div>
       <p className="text-sm text-zinc-600">Showing {period}. Counts are people, each counted once.</p>
