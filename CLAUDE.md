@@ -10,7 +10,7 @@ Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one pha
 
 - **Never automate LinkedIn.** No scraping, no login, no requests to linkedin.com from the server. The only LinkedIn-related code is building a search URL and normalising a pasted profile URL.
 - **No AI message drafting.** The LLM is used only to read screenshots.
-- **Free and self-hosted only.** No paid APIs or SaaS. Telegram Bot API is the only external service.
+- **Free and self-hosted only.** No paid APIs or SaaS. Telegram Bot API is the only external service (on Shavak reached through a free Cloudflare Worker relay, `telegram-relay/worker.js`, because IT blocks Telegram; `TELEGRAM_API_URL`).
 - **The app must work when the LLM is down.** Extraction failures never block uploads or manual entry.
 - Runs on the office network, or (decided later) on a free Oracle Cloud VM where only Caddy's HTTPS (80/443) is open; see README "Put it on the internet". Nothing else accepts inbound connections; the Telegram bot uses long polling.
 

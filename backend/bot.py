@@ -187,7 +187,10 @@ def main():
     if not token:
         print("TELEGRAM_BOT_TOKEN not set; the Telegram bot is off.")
         sys.exit(0)
-    app = Application.builder().token(token).concurrent_updates(True).post_init(post_init).build()
+    # TELEGRAM_API_URL: a relay (telegram-relay/worker.js) where the network blocks api.telegram.org.
+    api = (os.environ.get("TELEGRAM_API_URL") or "https://api.telegram.org").rstrip("/")
+    app = (Application.builder().token(token).base_url(f"{api}/bot").base_file_url(f"{api}/file/bot")
+           .concurrent_updates(True).post_init(post_init).build())
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", start))
     app.add_handler(CommandHandler("today", today))

@@ -31,7 +31,7 @@ For PARAM Shavak, where our account has no admin rights (no `sudo`, not in the `
    ```
    If the env already exists, add what's missing instead: `conda install -y -n outreach-tracker -c conda-forge python=3.12 postgresql=16 nodejs=22`.
 2. **Screenshot reader:** `ollama pull qwen2.5vl:7b` (the model name ends in the letter L).
-3. **Settings:** in the project folder, `cp .env.example .env && nano .env`. Set strong `POSTGRES_PASSWORD`, `JWT_SECRET` and `ADMIN_PASSWORD`, and `OLLAMA_BASE_URL=http://localhost:11434` (Ollama is on the same machine). Leave `TELEGRAM_BOT_TOKEN` empty (IT blocks Telegram). If port 8080 is taken on Shavak, set another `WEB_PORT`. The database listens only on Shavak itself, on port 5433 (`PGPORT` to change it).
+3. **Settings:** in the project folder, `cp .env.example .env && nano .env`. Set strong `POSTGRES_PASSWORD`, `JWT_SECRET` and `ADMIN_PASSWORD`, and `OLLAMA_BASE_URL=http://localhost:11434` (Ollama is on the same machine). Leave `TELEGRAM_BOT_TOKEN` empty for now; IT blocks Telegram, so the bot needs the relay in **Telegram on Shavak, through Cloudflare** below. If port 8080 is taken on Shavak, set another `WEB_PORT`. The database listens only on Shavak itself, on port 5433 (`PGPORT` to change it).
 4. **Set up:** `./local.sh setup` (installs the Python packages, builds the website, creates the database; a few minutes).
 5. **Start:** `./local.sh start`. It keeps running after you log out. Open `http://<Shavak IP>:8080` from a laptop on the office network (try each address `hostname -I` shows, except `172.17.0.1`).
 6. **Accounts:** log in as the admin, then add the placement officer and the HoD on **Users**.
@@ -47,6 +47,18 @@ Other commands: `./local.sh stop`, `./local.sh status`. Logs are in `data/logs/`
 Updating later: copy the new code over (`git pull`, or unpack a new zip over the folder; `data/` and `.env` are kept), then `./local.sh stop && ./local.sh setup && ./local.sh start`.
 
 Restore a backup (replaces the current data): `./local.sh restore 2026-12-01`, then `./local.sh start`. To bring data over from a Docker install, copy its `db-….dump` and `screenshots-….tgz` into `backups/` and restore them the same way.
+
+### Telegram on Shavak, through Cloudflare
+
+So the HoD can send screenshots from his phone anywhere, while the app stays on the office network. IT blocks `api.telegram.org`, so the bot reaches Telegram through a tiny free Cloudflare Worker ([telegram-relay/worker.js](telegram-relay/worker.js)) that passes its requests on. Nothing new is opened on Shavak; it only makes outbound HTTPS requests, as before. Everything the bot does (cards, buttons, the 9:30 message) works as usual. **Check with IT first:** this sends Telegram traffic past their block.
+
+1. **Can Shavak reach Cloudflare?** On Shavak: `curl -sI https://workers.dev | head -1`. Any `HTTP/...` line means yes. A timeout means this won't work.
+2. **Worker:** sign in at [dash.cloudflare.com](https://dash.cloudflare.com) (free account, no card) → Workers & Pages → Create → Worker. Name it e.g. `outreach-relay` → Deploy → Edit code. Paste in [telegram-relay/worker.js](telegram-relay/worker.js). Replace `PUT-BOT-ID-HERE` with the number before the `:` in the bot token (only your bot can use the relay). Deploy. Note the address, e.g. `https://outreach-relay.<you>.workers.dev`.
+3. **`.env` on Shavak:** set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `TELEGRAM_API_URL=https://outreach-relay.<you>.workers.dev`.
+4. `./local.sh stop && ./local.sh start`. Then `./local.sh status` shows `bot: running`, and `data/logs/bot.log` has no errors. Send the bot `/help` from your phone.
+5. **One token = one running bot:** stop the bot anywhere else (`docker compose stop bot` on the PC).
+
+Free Workers allow 100,000 requests a day; the bot uses about 9,000.
 
 ## Put it on the internet (free Oracle Cloud server)
 
@@ -108,6 +120,7 @@ Updating later: `git pull && docker compose up -d --build` on the server.
 | `TELEGRAM_BOT_TOKEN` | From @BotFather. Empty = no bot (the `bot` container exits quietly). |
 | `DOMAIN`, `COMPOSE_FILE` | Public server only; see **Put it on the internet**. |
 | `TELEGRAM_BOT_USERNAME` | The bot's username without `@`. Optional; lets the Users page show a one-tap `t.me/...?start=CODE` link. |
+| `TELEGRAM_API_URL` | Only where `api.telegram.org` is blocked: the Cloudflare relay's address (see **Telegram on Shavak, through Cloudflare**). Empty = talk to Telegram directly. |
 
 Screenshots are stored in the `screenshots` Docker volume; the database in `pgdata`.
 

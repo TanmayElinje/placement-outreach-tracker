@@ -41,6 +41,7 @@ services:
     environment:
       <<: *app-env
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_API_URL: ${TELEGRAM_API_URL:-}
     volumes: [screenshots:/data/screenshots]
     depends_on:
       backend: { condition: service_started }  # backend runs the migrations
