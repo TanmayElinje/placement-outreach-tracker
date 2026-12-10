@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, useLive } from "./api";
+import { Bars, Columns, overTime, toResult, type Timeline } from "./Charts";
 
 export type Numbers = {
   contacted: number; replied: number; moved_offline: number; pending_requests: number;
@@ -16,30 +17,12 @@ export function Tile({ label, value, hint }: { label: string; value: number; hin
   );
 }
 
-export function Counts({ title, rows }: { title: string; rows: Record<string, number> }) {
-  return (
-    <div className="card">
-      <h2 className="mb-2 font-semibold">{title}</h2>
-      <table className="w-full text-sm">
-        <tbody>
-          {Object.entries(rows).map(([k, v]) => (
-            <tr key={k} className="border-t border-zinc-100">
-              <td className="py-1.5">{k}</td>
-              <td className={`py-1.5 text-right tabular-nums ${v ? "font-medium" : "text-zinc-400"}`}>{v}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 export function Dashboard() {
   // Opens on this month (IST), so the figures start afresh each month. "" = all time.
   const thisMonth = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
-  const [n, setN] = useState<Numbers | null>(null);
-  useLive(() => api<Numbers>(`/dashboard${month ? `?month=${month}` : ""}`).then(setN, () => {}), [month]);
+  const [n, setN] = useState<(Numbers & { timeline: Timeline }) | null>(null);
+  useLive(() => api<Numbers & { timeline: Timeline }>(`/dashboard${month ? `?month=${month}` : ""}`).then(setN, () => {}), [month]);
   if (!n) return null;
   const period = month
     ? new Date(month + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" })
@@ -64,8 +47,10 @@ export function Dashboard() {
         <Tile label="Pending requests" value={n.pending_requests} hint={asOf[0].toUpperCase() + asOf.slice(1)} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <Counts title={`Closed (${period}), by outcome`} rows={n.closed_by_outcome} />
-        <Counts title={`Contacts by status, ${asOf}`} rows={n.by_status} />
+        <Columns title={`Contacts added, by ${n.timeline.step}`} points={overTime(n.timeline, "added")} />
+        <Bars title={`From contact to result (${period})`} rows={toResult(n)} />
+        <Bars title={`Closed (${period}), by outcome`} rows={Object.entries(n.closed_by_outcome)} />
+        <Bars title={`Contacts by status, ${asOf}`} rows={Object.entries(n.by_status)} />
       </div>
     </div>
   );

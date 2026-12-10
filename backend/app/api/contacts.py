@@ -9,7 +9,7 @@ from ..models import Company, Contact, User
 from ..schemas import (AnswerIn, CompanyOut, CompanyRow, ContactDetail, ContactIn, ContactOut, ContactPatch,
                        DuplicateOf, FollowUpIn, IdsIn, InteractionIn, InteractionOut, StatusIn, StatusOut, TodayOut)
 from ..services import contacts as svc
-from ..services.dashboard import dashboard as dashboard_numbers, report as report_numbers
+from ..services.dashboard import dashboard as dashboard_numbers, dashboard_timeline, report as report_numbers
 from .auth import current_user, staff
 
 # Phase 1: contacts are officer/admin only. Uploaders get their own view in Phase 2 ("My uploads").
@@ -33,7 +33,7 @@ def list_contacts(q: str | None = None, status: str | None = None, company_id: i
 
 @overview.get("/dashboard")
 def dashboard(month: str | None = None, db: Session = Depends(get_db)):
-    return dashboard_numbers(db, month)
+    return {**dashboard_numbers(db, month), "timeline": dashboard_timeline(db, month)}
 
 
 @router.get("/report")  # officer/admin: what to hand the HoD

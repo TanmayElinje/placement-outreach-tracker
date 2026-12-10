@@ -107,4 +107,15 @@ def test_report_date_range(db, officer, monkeypatch):
     assert [(x.name, x.closed_outcome) for x in dec9["results"]] == [("D", "Hired"), ("A", "No response")]
     assert {x.name for x in dec9["warm_leads"]} == {"A", "C"}
     assert dec9["companies_reached"] == ["Z"]  # A was contacted on 1 Dec, not in this period
+    week = report(db, date(2026, 12, 1), date(2026, 12, 9))["timeline"]
+    assert week["step"] == "day" and len(week["points"]) == 9
+    assert [p["contacted"] for p in week["points"]] == [1, 0, 0, 0, 0, 0, 0, 0, 2]  # 9 Dec: C and D
+    assert week["points"][7]["added"] == 1  # B, added 01:30 IST on 8 Dec
+    months = report(db, date(2026, 1, 15), date(2026, 12, 31))["timeline"]
+    assert months["step"] == "month" and months["points"][0]["start"] == "2026-01-01" and len(months["points"]) == 12
+    assert report(db, date(2026, 11, 1), date(2026, 12, 31))["timeline"]["points"][0]["start"] == "2026-10-26"  # Monday
+    from app.services.dashboard import dashboard_timeline
+    nov = dashboard_timeline(db, "2026-11")
+    assert nov["step"] == "day" and len(nov["points"]) == 30 and nov["points"][-1]["start"] == "2026-11-30"
+    assert dashboard_timeline(db)["points"][-1]["added"] >= 1  # all time runs up to today
     assert report(db, date(2026, 12, 1), date(2026, 12, 9))["companies_reached"] == ["X", "Z"]

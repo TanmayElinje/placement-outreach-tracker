@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { api, fmtDate, fmtDay, todayIST, useLive, type ContactBrief, type UploadBrief } from "./api";
-import { Counts, Tile, type Numbers } from "./Dashboard";
+import { Tile, type Numbers } from "./Dashboard";
+import { Bars, Columns, overTime, toResult, type Timeline } from "./Charts";
 
 type Added = ContactBrief & { created_at: string; uploads: UploadBrief[] };
 type Lead = ContactBrief & { offline_note: string | null };
-type ReportData = Numbers & { new_contacts: Added[]; results: Lead[]; warm_leads: Lead[]; companies_reached: string[] };
+type ReportData = Numbers & { new_contacts: Added[]; results: Lead[]; warm_leads: Lead[]; companies_reached: string[];
+  timeline: Timeline;
+};
 type Cell = string | number;
 
 const statusNow = (c: ContactBrief) => c.closed_outcome ? `Closed: ${c.closed_outcome}` : c.status;
+const timeline = (r: ReportData, key: "contacted" | "added") => overTime(r.timeline, key);
 const rate = (r: Numbers) => r.contacted ? `${Math.round(100 * r.replied / r.contacted)}%` : "–";
 
 // The report's lists, each the same on screen, on paper and in the CSV.
@@ -68,6 +72,8 @@ export function Report() {
       ["Pending requests", r.pending_requests], [],
       ["Closed, by outcome"], ...Object.entries(r.closed_by_outcome), [],
       [`Contacts by status, ${asOf}`], ...Object.entries(r.by_status), [],
+      [`By ${r.timeline.step}`, "People contacted", "Contacts added"],
+      ...r.timeline.points.map((p, i) => [timeline(r, "added")[i].label, p.contacted, p.added]), [],
       [`Companies reached (${r.companies_reached.length})`], ...r.companies_reached.map(n => [n]),
       ...sections(r).flatMap(([title, head, rows]) => [[], [`${title} (${rows.length})`], head, ...rows]),
     ];
@@ -102,8 +108,10 @@ export function Report() {
           <Tile label="Pending requests" value={r.pending_requests} hint={asOf[0].toUpperCase() + asOf.slice(1)} />
         </div>
         <div className="grid gap-4 md:grid-cols-2 print:grid-cols-2">
-          <Counts title="Closed, by outcome" rows={r.closed_by_outcome} />
-          <Counts title={`Contacts by status, ${asOf}`} rows={r.by_status} />
+          <Columns title={`Contacts added, by ${r.timeline.step}`} points={timeline(r, "added")} />
+          <Bars title="From contact to result" rows={toResult(r)} />
+          <Bars title="Closed, by outcome" rows={Object.entries(r.closed_by_outcome)} />
+          <Bars title={`Contacts by status, ${asOf}`} rows={Object.entries(r.by_status)} />
         </div>
         <div className="card break-inside-avoid">
           <h2 className="mb-2 font-semibold">Companies reached ({r.companies_reached.length})</h2>

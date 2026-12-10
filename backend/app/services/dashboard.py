@@ -81,6 +81,48 @@ def report(db: Session, first: date, last: date) -> dict:
                       .order_by(Contact.status_changed_at.desc())).all()
     companies = db.scalars(select(Company.name).join(Contact, Contact.company_id == Company.id)
                            .where(Contact.id.in_(reached(*CONTACTED))).distinct().order_by(Company.name)).all()
-    return {**dashboard(db, period=(start, end)), "new_contacts": added,
+    return {**dashboard(db, period=(start, end)), "new_contacts": added, "timeline": _timeline(db, first, last, added),
             "results": sorted(closed, key=lambda c: OUTCOMES.index(c.closed_outcome) if c.closed_outcome in OUTCOMES else 99),
             "warm_leads": warm, "companies_reached": companies}
+
+
+def _timeline(db: Session, first: date, last: date, added: list[Contact]) -> dict:
+    """People contacted and contacts added, per day (up to a month), week (up to 6 months) or month."""
+    days = (last - first).days + 1
+    step = "day" if days <= 31 else "week" if days <= 182 else "month"
+
+    def bucket(d: date) -> date:
+        return d if step == "day" else d - timedelta(days=d.weekday()) if step == "week" else d.replace(day=1)
+
+    def ist_day(t: datetime) -> date:
+        return t.astimezone(IST).date()
+
+    keys, k = [], bucket(first)
+    while k <= last:
+        keys.append(k)
+        k = k + timedelta(days=1 if step == "day" else 7) if step != "month" else (k + timedelta(days=32)).replace(day=1)
+    start, end = _range(first, last + timedelta(days=1))
+    contacted = {k: set() for k in keys}
+    for cid, at in db.execute(select(StatusHistory.contact_id, StatusHistory.changed_at).where(
+            StatusHistory.to_status.in_(CONTACTED), StatusHistory.changed_at >= start, StatusHistory.changed_at < end)):
+        contacted[bucket(ist_day(at))].add(cid)  # a person counts once per bar
+    new = {k: 0 for k in keys}
+    for c in added:
+        new[bucket(ist_day(c.created_at))] += 1
+    return {"step": step, "points": [{"start": k.isoformat(), "contacted": len(contacted[k]), "added": new[k]}
+                                     for k in keys]}
+
+
+def dashboard_timeline(db: Session, month: str | None = None) -> dict:
+    """Contacts added over time for the Dashboard: each day of the month, or everything since the first contact."""
+    today = datetime.now(IST).date()
+    if month:
+        _month_range(month)  # checks the format
+        first = date.fromisoformat(month + "-01")
+        last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    else:
+        oldest = db.scalar(select(func.min(Contact.created_at)))
+        first, last = (oldest.astimezone(IST).date() if oldest else today), today
+    start, end = _range(first, last + timedelta(days=1))
+    added = db.scalars(select(Contact).where(Contact.created_at >= start, Contact.created_at < end)).all()
+    return _timeline(db, first, last, added)
