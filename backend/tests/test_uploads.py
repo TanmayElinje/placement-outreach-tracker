@@ -50,7 +50,9 @@ def test_parse():
         '{"people":[{"name":" Priya ","designation":"TA Lead","company":"Infosys"},'
         '{"name":"","designation":"x","company":"y"}],"unclear":true}')
     assert people == [Person("Priya", "TA Lead", "Infosys")] and unclear
-    for bad in ["not json", '{"unclear":false}', '{"people":"x","unclear":false}']:
+    made_up = '{"people":[{"name":"John Doe","designation":"Software Engineer","company":"TechCorp"}],"unclear":false}'
+    looping = '{"people":[' + ",".join(['{"name":"Ravi","designation":"HR","company":"TCS"}'] * 2) + '],"unclear":false}'
+    for bad in ["not json", '{"unclear":false}', '{"people":"x","unclear":false}', made_up, looping]:
         with pytest.raises(extraction.BadOutput):
             extraction.parse(bad)
 

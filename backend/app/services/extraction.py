@@ -24,6 +24,8 @@ If you cannot see their employer anywhere, use "".
 Use "" for anything you cannot see. Do not guess or invent people.
 Set "unclear" to true if the image is blurry, cut off, or you are not sure you read it correctly."""
 
+PLACEHOLDERS = {"john doe", "jane doe", "jane smith", "john smith"}
+
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -74,6 +76,14 @@ def parse(content: str) -> tuple[list[Person], bool]:
         data = json.loads(content)
         people = [Person(*(str(p.get(k) or "").strip() for k in ("name", "designation", "company")))
                   for p in data["people"]]
-        return [p for p in people if p.name], bool(data.get("unclear"))
+        people = [p for p in people if p.name]
+        unclear = bool(data.get("unclear"))
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise BadOutput(f"Couldn't understand the reader's answer: {content[:200]!r}") from e
+    names = [p.name.lower() for p in people]
+    # When the model doesn't really see the image it makes up stock people (John Doe @ TechCorp) or
+    # loops, listing the same people again. Treat that as a bad answer: retried, then left for the officer.
+    # ponytail: a fixed list of stock names; extend it if the model invents others.
+    if len(set(names)) < len(names) or PLACEHOLDERS & set(names):
+        raise BadOutput("The reader listed people who aren't in the screenshot. Add them by hand if it keeps failing.")
+    return people, unclear

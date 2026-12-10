@@ -23,7 +23,7 @@ export function StatusBadge({ c }: { c: Pick<Contact, "status" | "closed_outcome
 }
 
 /** `from` names the list for the contact page's Back/Next (its ids default to these rows).
- *  `selected`/`toggle`: show a tick box on New contacts, for marking several at once. */
+ *  `selected`/`toggle`: show a tick box on each row, for marking or deleting several at once. */
 export function ContactTable({ rows, from, selected, toggle }: {
   rows: Contact[]; from: Omit<OpenedFrom, "ids"> & { ids?: number[] };
   selected?: number[]; toggle?: (id: number) => void;
@@ -43,8 +43,8 @@ export function ContactTable({ rows, from, selected, toggle }: {
               onClick={() => open(c.id)}>
               {toggle && (
                 <td className="p-2" onClick={e => e.stopPropagation()}>
-                  {c.status === "New" && <input type="checkbox" aria-label={`Select ${c.name}`} checked={selected?.includes(c.id) ?? false}
-                    onChange={() => toggle(c.id)} className="h-4 w-4" />}
+                  <input type="checkbox" aria-label={`Select ${c.name}`} checked={selected?.includes(c.id) ?? false}
+                    onChange={() => toggle(c.id)} className="h-4 w-4" />
                 </td>
               )}
               <td className="p-2 font-medium"><a href={`#/contacts/${c.id}`} onClick={e => { e.preventDefault(); }}>{c.name}</a></td>
@@ -88,6 +88,12 @@ export function Contacts({ readOnly = false }: { readOnly?: boolean }) {
     return () => clearTimeout(t);
   }, [`${params}`]); // eslint-disable-line react-hooks/exhaustive-deps
   useLive(fetchRows, [`${params}`], false);
+  const newOnes = selected.filter(id => rows?.find(r => r.id === id)?.status === "New");
+  const forEach = async (ids: number[], act: (id: number) => Promise<unknown>) => {
+    setMarking(true);
+    for (const id of ids) await act(id).catch(() => {});
+    setMarking(false); setSelected([]); fetchRows();
+  };
 
   return (
     <div className="space-y-4">
@@ -111,13 +117,16 @@ export function Contacts({ readOnly = false }: { readOnly?: boolean }) {
       {selected.length > 0 && (
         <div className="sticky top-2 z-10 flex flex-wrap items-center gap-3 rounded-xl bg-violet-950 px-4 py-2.5 text-sm text-white shadow-lg">
           <span>{selected.length} selected</span>
-          <button className="rounded-lg bg-white px-3 py-1.5 font-semibold text-violet-900 disabled:opacity-60" disabled={marking}
-            onClick={async () => {
-              setMarking(true);
-              for (const id of selected) await api(`/contacts/${id}/status`, "POST", { status: "Request sent" }).catch(() => {});
-              setMarking(false); setSelected([]); fetchRows();
-            }}>
-            {marking ? "Marking…" : "Mark Request sent"}
+          {newOnes.length > 0 && (
+            <button className="rounded-lg bg-white px-3 py-1.5 font-semibold text-violet-900 disabled:opacity-60" disabled={marking}
+              onClick={() => forEach(newOnes, id => api(`/contacts/${id}/status`, "POST", { status: "Request sent" }))}>
+              {marking ? "Working…" : `Mark Request sent${newOnes.length < selected.length ? ` (${newOnes.length} New)` : ""}`}
+            </button>
+          )}
+          <button className="rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700 disabled:opacity-60" disabled={marking}
+            onClick={() => confirm(`Delete ${selected.length} ${selected.length === 1 ? "person" : "people"} with their messages and history? This can't be undone.`)
+              && forEach(selected, id => api(`/contacts/${id}`, "DELETE"))}>
+            Delete
           </button>
           <button className="text-violet-200 hover:text-white hover:underline" onClick={() => setSelected([])}>Clear</button>
         </div>

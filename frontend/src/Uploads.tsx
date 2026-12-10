@@ -238,7 +238,16 @@ function UploadRow({ u, staff, reload }: { u: Upload; staff: boolean; reload: ()
                 {[c.designation, c.company.name].filter(Boolean).join(" @ ")}
               </div>
             </div>
-            <div className="shrink-0"><StatusBadge c={c} /></div>
+            <div className="flex shrink-0 items-center gap-2">
+              <StatusBadge c={c} />
+              {staff && (
+                <button className="rounded-md px-2 py-0.5 text-xs font-medium text-red-700 hover:bg-red-50" aria-label={`Delete ${c.name}`}
+                  onClick={() => confirm(`Delete ${c.name} with their messages and history? This can't be undone.`)
+                    && api(`/contacts/${c.id}`, "DELETE").then(reload, e => alert(e.message))}>
+                  Delete
+                </button>
+              )}
+            </div>
           </div>
         ))}
         {u.unclear && <p className="text-xs font-medium text-amber-700">Unclear image: check the details.</p>}
