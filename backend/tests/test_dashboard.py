@@ -66,5 +66,30 @@ def test_uploader_sees_dashboard_but_not_contacts(db, officer, hod):
         r = client.get("/api/dashboard")
         assert r.status_code == 200 and r.json()["by_status"]["New"] == 1
         assert client.get("/api/today").status_code == 403  # the officer's work list stays his
+        assert client.get("/api/report?start=2026-12-01&end=2026-12-31").status_code == 403  # officer makes it
+        staff = TestClient(app)
+        staff.post("/api/auth/login", json={"username": officer.username, "password": "password1"})
+        r = staff.get("/api/report?start=2000-01-01&end=2100-01-01")
+        assert r.status_code == 200 and r.json()["new_contacts"][0]["name"] == "A"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_report_date_range(db, officer, monkeypatch):
+    from datetime import date
+    from app.services.dashboard import report
+    at(monkeypatch, 2026, 12, 1, 5)
+    a = svc.create_contact(db, officer, "A", "X")
+    a.created_at = datetime(2026, 12, 1, 5, tzinfo=timezone.utc)  # column default ignores the patched clock
+    svc.change_status(db, a, "Messaged", officer)
+    at(monkeypatch, 2026, 12, 7, 20)  # 01:30 IST on 8 Dec
+    svc.create_contact(db, officer, "B", "Y").created_at = datetime(2026, 12, 7, 20, tzinfo=timezone.utc)
+    db.flush()
+    first_week = report(db, date(2026, 12, 1), date(2026, 12, 7))
+    assert [c.name for c in first_week["new_contacts"]] == ["A"]
+    assert first_week["contacted"] == 1 and first_week["by_status"]["New"] == 0
+    whole = report(db, date(2026, 12, 1), date(2026, 12, 8))  # To date counts in full
+    assert [c.name for c in whole["new_contacts"]] == ["A", "B"]
+    assert report(db, date(2026, 12, 8), date(2026, 12, 8))["contacted"] == 0
+    with pytest.raises(svc.ServiceError):
+        report(db, date(2026, 12, 8), date(2026, 12, 1))

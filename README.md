@@ -2,7 +2,7 @@
 
 What it is: [SPEC.md](SPEC.md). Build order: [PLAN.md](PLAN.md). Rules for working on it: [CLAUDE.md](CLAUDE.md).
 
-**Current state:** core tracker, screenshot uploads read by a vision LLM, follow-up reminders, Today screen, dashboard (also for the HoD), Telegram bot, backups.
+**Current state:** core tracker, screenshot uploads read by a vision LLM, follow-up reminders, Today screen, dashboard (also for the HoD), report for the HoD, Telegram bot, backups.
 
 ## Set up on the office server
 
@@ -225,6 +225,7 @@ Notes:
 ## What Phase 5 adds
 
 - **Dashboard** (everyone, including the HoD): counts of people **contacted** (moved to *Request sent* or *Messaged*), **replied** and **moved offline**, plus **closed by outcome**. Each person is counted once. The **Month** filter (an IST calendar month) shows what happened in that month. It opens on the current month, so the figures start afresh each month; **All time** shows everything. **Contacts by status** and **pending connection requests** show where everyone stood at the end of that month (right now for the current month and for all time).
+- **Report for HoD** (officer and admin): pick a **From** and **To** date (IST, both days included) to get the dashboard figures for those dates plus a list of **new contacts added** (when, who added them and how, and where each stands now). **Print / save as PDF** uses the browser's print (the menu is left off the page); **Download for Excel** saves the same report as a CSV.
 - Phone-browser fixes: the menu becomes one sideways-scrolling row, the contacts table hides Designation/Updated on narrow screens, and lists no longer flash "No contacts." while loading. All pages fit at 375 px wide with no sideways scrolling of the page.
 
 ## Backups

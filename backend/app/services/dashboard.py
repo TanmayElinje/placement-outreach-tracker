@@ -1,7 +1,7 @@
 """Dashboard numbers (SPEC §10.1 #8). Activity counts come from status history, so a month shows
 what happened in that month; the status breakdown is where everyone stood at the end of that month
 (right now for the current month or all time)."""
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
@@ -18,15 +18,21 @@ def _month_range(month: str) -> tuple[datetime, datetime]:
         start = date.fromisoformat(month + "-01")
     except ValueError:
         raise ServiceError("Month must look like 2026-11")
-    end = date(start.year + start.month // 12, start.month % 12 + 1, 1)
+    return _range(start, date(start.year + start.month // 12, start.month % 12 + 1, 1))
+
+
+def _range(start: date, end: date) -> tuple[datetime, datetime]:
+    """IST days [start, end) -> UTC datetimes."""
     return tuple(datetime.combine(d, datetime.min.time(), IST).astimezone(timezone.utc) for d in (start, end))
 
 
-def dashboard(db: Session, month: str | None = None) -> dict:
+def dashboard(db: Session, month: str | None = None, period: tuple[datetime, datetime] | None = None) -> dict:
     in_period = []
     closed_period = []
     if month:
-        start, end = _month_range(month)
+        period = _month_range(month)
+    if period:
+        start, end = period
         in_period = [StatusHistory.changed_at >= start, StatusHistory.changed_at < end]
         closed_period = [Contact.status_changed_at >= start, Contact.status_changed_at < end]
 
@@ -36,7 +42,7 @@ def dashboard(db: Session, month: str | None = None) -> dict:
 
     closed = dict(db.execute(select(Contact.closed_outcome, func.count()).where(Contact.status == "Closed", *closed_period)
                              .group_by(Contact.closed_outcome)).all())
-    if month:
+    if period:
         # Each person's last status change before the month ended (history ids grow with time).
         last = (select(func.max(StatusHistory.id)).join(Contact, Contact.id == StatusHistory.contact_id)
                 .where(StatusHistory.changed_at < end).group_by(StatusHistory.contact_id))
@@ -53,3 +59,14 @@ def dashboard(db: Session, month: str | None = None) -> dict:
         "by_status": {s: by_status.get(s, 0) for s in STATUSES},
         "pending_requests": by_status.get("Request sent", 0),
     }
+
+
+def report(db: Session, first: date, last: date) -> dict:
+    """The officer's report for the HoD: dashboard figures for any IST date range (both days included),
+    plus everyone added in it."""
+    if last < first:
+        raise ServiceError("The To date is before the From date")
+    start, end = _range(first, last + timedelta(days=1))
+    added = db.scalars(select(Contact).where(Contact.created_at >= start, Contact.created_at < end)
+                       .order_by(Contact.created_at)).all()
+    return {**dashboard(db, period=(start, end)), "new_contacts": added}

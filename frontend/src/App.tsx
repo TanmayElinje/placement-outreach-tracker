@@ -7,6 +7,7 @@ import { Admin } from "./Admin";
 import { UploadPage, UploadsPage } from "./Uploads";
 import { Today } from "./Today";
 import { Dashboard } from "./Dashboard";
+import { Report } from "./Report";
 
 const IDLE_MS = 30 * 60 * 1000; // same 30 minutes as IDLE_MINUTES in backend/app/services/users.py
 
@@ -87,7 +88,7 @@ export default function App() {
   const groups: [string, [string, string][]][] = staff
     ? [["Daily work", [["today", "Today"], ["contacts", "Contacts"], ["companies", "Companies"]]],
        ["Screenshots", [["upload", "Upload"], ["uploads", "Uploads"]]],
-       ["Reports", [["dashboard", "Dashboard"]]]]
+       ["Reports", [["dashboard", "Dashboard"], ["report", "Report for HoD"]]]]
     : [["Overview", [["dashboard", "Dashboard"], ["contacts", "Contacts"], ["companies", "Companies"]]],
        ["Screenshots", [["upload", "Upload"], ["uploads", "My uploads"]]]];
   if (user.role === "admin") groups.push(["Settings", [["admin", "Users"]]]);
@@ -102,6 +103,7 @@ export default function App() {
     uploads: staff ? ["Uploads", "Every screenshot sent in, and who was added from it."]
                    : ["My uploads", "Screenshots you sent, and where each person is now."],
     dashboard: ["Dashboard", "How outreach is going, overall or month by month."],
+    report: ["Report for HoD", "Figures and new contacts for any dates. Print it, save it as PDF, or download it for Excel."],
     admin: ["Users", "Who can log in and what they can do."],
   };
   const header = id ? null : titles[current];
@@ -117,6 +119,7 @@ export default function App() {
   else if (current === "companies") page = <Companies />;
   else if (!staff) page = <div className="card">Page not found.</div>;
   else if (current === "today") page = <Today />;
+  else if (current === "report") page = <Report />;
   else if (current === "admin" && user.role === "admin") page = <Admin />;
   else page = <div className="card">Page not found.</div>;
 
@@ -148,7 +151,7 @@ export default function App() {
     )}
     <div className="min-h-screen md:flex">
       {/* Desktop: sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col bg-linear-to-b from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:flex md:sticky md:top-0 md:h-screen">
+      <aside className="hidden print:hidden! w-60 shrink-0 flex-col bg-linear-to-b from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:flex md:sticky md:top-0 md:h-screen">
         <Brand />
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {groups.map(([title, links]) => (
@@ -168,7 +171,7 @@ export default function App() {
       </aside>
 
       {/* Phones: top bar + sideways-scrolling menu */}
-      <div className="bg-linear-to-r from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:hidden">
+      <div className="bg-linear-to-r from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:hidden print:hidden">
         <div className="flex items-center justify-between px-4 pt-3">
           <Brand compact />
           <div className="flex items-center gap-2">

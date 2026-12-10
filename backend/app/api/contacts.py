@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -5,9 +7,9 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import Company, Contact, User
 from ..schemas import (AnswerIn, CompanyOut, CompanyRow, ContactDetail, ContactIn, ContactOut, ContactPatch,
-                       FollowUpIn, IdsIn, InteractionIn, InteractionOut, StatusIn, StatusOut, TodayOut)
+                       DuplicateOf, FollowUpIn, IdsIn, InteractionIn, InteractionOut, StatusIn, StatusOut, TodayOut)
 from ..services import contacts as svc
-from ..services.dashboard import dashboard as dashboard_numbers
+from ..services.dashboard import dashboard as dashboard_numbers, report as report_numbers
 from .auth import current_user, staff
 
 # Phase 1: contacts are officer/admin only. Uploaders get their own view in Phase 2 ("My uploads").
@@ -32,6 +34,12 @@ def list_contacts(q: str | None = None, status: str | None = None, company_id: i
 @overview.get("/dashboard")
 def dashboard(month: str | None = None, db: Session = Depends(get_db)):
     return dashboard_numbers(db, month)
+
+
+@router.get("/report")  # officer/admin: what to hand the HoD
+def report(start: date, end: date, db: Session = Depends(get_db)):
+    r = report_numbers(db, start, end)
+    return {**r, "new_contacts": [DuplicateOf.model_validate(c) for c in r["new_contacts"]]}
 
 
 @router.get("/today", response_model=TodayOut)

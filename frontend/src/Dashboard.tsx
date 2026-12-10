@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { api, useLive } from "./api";
 
-type Numbers = {
+export type Numbers = {
   contacted: number; replied: number; moved_offline: number; pending_requests: number;
   closed_by_outcome: Record<string, number>; by_status: Record<string, number>;
 };
 
-function Tile({ label, value, hint }: { label: string; value: number; hint?: string }) {
+export function Tile({ label, value, hint }: { label: string; value: number; hint?: string }) {
   return (
     <div className="card">
       <div className="text-sm text-zinc-600">{label}</div>
@@ -16,7 +16,7 @@ function Tile({ label, value, hint }: { label: string; value: number; hint?: str
   );
 }
 
-function Counts({ title, rows }: { title: string; rows: Record<string, number> }) {
+export function Counts({ title, rows }: { title: string; rows: Record<string, number> }) {
   return (
     <div className="card">
       <h2 className="mb-2 font-semibold">{title}</h2>
