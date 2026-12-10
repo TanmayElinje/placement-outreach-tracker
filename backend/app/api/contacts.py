@@ -39,7 +39,9 @@ def dashboard(month: str | None = None, db: Session = Depends(get_db)):
 @router.get("/report")  # officer/admin: what to hand the HoD
 def report(start: date, end: date, db: Session = Depends(get_db)):
     r = report_numbers(db, start, end)
-    return {**r, "new_contacts": [DuplicateOf.model_validate(c) for c in r["new_contacts"]]}
+    return {**r, "new_contacts": [DuplicateOf.model_validate(c) for c in r["new_contacts"]],
+            "results": [ContactOut.model_validate(c) for c in r["results"]],
+            "warm_leads": [ContactOut.model_validate(c) for c in r["warm_leads"]]}
 
 
 @router.get("/today", response_model=TodayOut)

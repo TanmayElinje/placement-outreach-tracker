@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
 
-from ..models import OUTCOMES, STATUSES, Contact, StatusHistory
+from ..models import OUTCOMES, STATUSES, Company, Contact, StatusHistory
 from .contacts import IST, ServiceError
 
 CONTACTED = ("Request sent", "Messaged")  # the officer reached out
@@ -63,10 +63,24 @@ def dashboard(db: Session, month: str | None = None, period: tuple[datetime, dat
 
 def report(db: Session, first: date, last: date) -> dict:
     """The officer's report for the HoD: dashboard figures for any IST date range (both days included),
-    plus everyone added in it."""
+    plus who was added, the results (closed, best outcomes first), the warm leads (replied or moved
+    offline) and the companies reached."""
     if last < first:
         raise ServiceError("The To date is before the From date")
     start, end = _range(first, last + timedelta(days=1))
     added = db.scalars(select(Contact).where(Contact.created_at >= start, Contact.created_at < end)
                        .order_by(Contact.created_at)).all()
-    return {**dashboard(db, period=(start, end)), "new_contacts": added}
+    closed = db.scalars(select(Contact).where(Contact.status == "Closed", Contact.status_changed_at >= start,
+                                              Contact.status_changed_at < end)).all()
+
+    def reached(*statuses: str):  # who moved to any of these statuses in the period
+        return (select(StatusHistory.contact_id).where(StatusHistory.to_status.in_(statuses),
+                StatusHistory.changed_at >= start, StatusHistory.changed_at < end))
+
+    warm = db.scalars(select(Contact).where(Contact.id.in_(reached("Replied", "Moved offline")))
+                      .order_by(Contact.status_changed_at.desc())).all()
+    companies = db.scalars(select(Company.name).join(Contact, Contact.company_id == Company.id)
+                           .where(Contact.id.in_(reached(*CONTACTED))).distinct().order_by(Company.name)).all()
+    return {**dashboard(db, period=(start, end)), "new_contacts": added,
+            "results": sorted(closed, key=lambda c: OUTCOMES.index(c.closed_outcome) if c.closed_outcome in OUTCOMES else 99),
+            "warm_leads": warm, "companies_reached": companies}

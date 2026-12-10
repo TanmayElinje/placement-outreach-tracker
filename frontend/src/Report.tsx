@@ -3,7 +3,44 @@ import { api, fmtDate, fmtDay, todayIST, useLive, type ContactBrief, type Upload
 import { Counts, Tile, type Numbers } from "./Dashboard";
 
 type Added = ContactBrief & { created_at: string; uploads: UploadBrief[] };
-type ReportData = Numbers & { new_contacts: Added[] };
+type Lead = ContactBrief & { offline_note: string | null };
+type ReportData = Numbers & { new_contacts: Added[]; results: Lead[]; warm_leads: Lead[]; companies_reached: string[] };
+type Cell = string | number;
+
+const statusNow = (c: ContactBrief) => c.closed_outcome ? `Closed: ${c.closed_outcome}` : c.status;
+const rate = (r: Numbers) => r.contacted ? `${Math.round(100 * r.replied / r.contacted)}%` : "–";
+
+// The report's lists, each the same on screen, on paper and in the CSV.
+function sections(r: ReportData): [string, string[], Cell[][]][] {
+  return [
+    ["Results (closed)", ["Name", "Designation", "Company", "Outcome"],
+      r.results.map(c => [c.name, c.designation, c.company.name, c.closed_outcome ?? ""])],
+    ["Warm leads (replied or moved offline)", ["Name", "Designation", "Company", "Status now", "Note"],
+      r.warm_leads.map(c => [c.name, c.designation, c.company.name, statusNow(c), c.offline_note ?? ""])],
+    ["New contacts added", ["Added on", "Name", "Designation", "Company", "Added by", "Status now"],
+      r.new_contacts.map(c => [fmtDate(c.created_at), c.name, c.designation, c.company.name, addedBy(c), statusNow(c)])],
+  ];
+}
+
+function List({ title, head, rows }: { title: string; head: string[]; rows: Cell[][] }) {
+  return (
+    <div className="card overflow-x-auto break-inside-avoid">
+      <h2 className="mb-2 font-semibold">{title} ({rows.length})</h2>
+      {rows.length ? (
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-zinc-600">{head.map(h => <th key={h} className="py-1.5 pr-3">{h}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr key={i} className="border-t border-zinc-100 align-top">
+                {row.map((v, j) => <td key={j} className="py-1.5 pr-3">{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p className="text-sm text-zinc-500">None in these dates.</p>}
+    </div>
+  );
+}
 
 const addedBy = (c: Added) => {
   const u = c.uploads[0];
@@ -25,15 +62,14 @@ export function Report() {
 
   const csv = () => {
     if (!r) return;
-    const rows: (string | number)[][] = [
+    const rows: Cell[][] = [
       ["Outreach report", period], [],
-      ["Contacted", r.contacted], ["Replied", r.replied], ["Moved offline", r.moved_offline],
+      ["Contacted", r.contacted], ["Replied", r.replied], ["Reply rate", rate(r)], ["Moved offline", r.moved_offline],
       ["Pending requests", r.pending_requests], [],
       ["Closed, by outcome"], ...Object.entries(r.closed_by_outcome), [],
       [`Contacts by status, ${asOf}`], ...Object.entries(r.by_status), [],
-      ["New contacts added"], ["Added on", "Name", "Designation", "Company", "Added by", "Status now"],
-      ...r.new_contacts.map(c => [fmtDate(c.created_at), c.name, c.designation, c.company.name, addedBy(c),
-        c.closed_outcome ? `Closed: ${c.closed_outcome}` : c.status]),
+      [`Companies reached (${r.companies_reached.length})`], ...r.companies_reached.map(n => [n]),
+      ...sections(r).flatMap(([title, head, rows]) => [[], [`${title} (${rows.length})`], head, ...rows]),
     ];
     const text = rows.map(row => row.map(v => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\r\n");
     const a = document.createElement("a");
@@ -61,7 +97,7 @@ export function Report() {
         <p className="text-sm text-zinc-600">Counts are people, each counted once.</p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 print:grid-cols-4">
           <Tile label="Contacted" value={r.contacted} hint="Request sent or messaged" />
-          <Tile label="Replied" value={r.replied} />
+          <Tile label="Replied" value={r.replied} hint={`Reply rate ${rate(r)}`} />
           <Tile label="Moved offline" value={r.moved_offline} />
           <Tile label="Pending requests" value={r.pending_requests} hint={asOf[0].toUpperCase() + asOf.slice(1)} />
         </div>
@@ -69,28 +105,11 @@ export function Report() {
           <Counts title="Closed, by outcome" rows={r.closed_by_outcome} />
           <Counts title={`Contacts by status, ${asOf}`} rows={r.by_status} />
         </div>
-        <div className="card overflow-x-auto">
-          <h2 className="mb-2 font-semibold">New contacts added ({r.new_contacts.length})</h2>
-          {r.new_contacts.length ? (
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-zinc-600">
-                <th className="py-1.5">Added on</th><th>Name</th><th>Designation</th><th>Company</th><th>Added by</th><th>Status now</th>
-              </tr></thead>
-              <tbody>
-                {r.new_contacts.map(c => (
-                  <tr key={c.id} className="border-t border-zinc-100 align-top">
-                    <td className="py-1.5 pr-3 whitespace-nowrap">{fmtDate(c.created_at)}</td>
-                    <td className="pr-3">{c.name}</td>
-                    <td className="pr-3">{c.designation}</td>
-                    <td className="pr-3">{c.company.name}</td>
-                    <td className="pr-3">{addedBy(c)}</td>
-                    <td>{c.closed_outcome ? `Closed: ${c.closed_outcome}` : c.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : <p className="text-sm text-zinc-500">Nobody was added in these dates.</p>}
+        <div className="card break-inside-avoid">
+          <h2 className="mb-2 font-semibold">Companies reached ({r.companies_reached.length})</h2>
+          <p className="text-sm">{r.companies_reached.join(", ") || "None in these dates."}</p>
         </div>
+        {sections(r).map(([title, head, rows]) => <List key={title} title={title} head={head} rows={rows} />)}
       </>}
     </div>
   );

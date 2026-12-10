@@ -93,3 +93,18 @@ def test_report_date_range(db, officer, monkeypatch):
     assert report(db, date(2026, 12, 8), date(2026, 12, 8))["contacted"] == 0
     with pytest.raises(svc.ServiceError):
         report(db, date(2026, 12, 8), date(2026, 12, 1))
+
+    at(monkeypatch, 2026, 12, 9, 5)
+    c = svc.create_contact(db, officer, "C", "Z")
+    d = svc.create_contact(db, officer, "D", "Z")
+    svc.change_status(db, a, "Replied", officer)
+    svc.change_status(db, a, "Closed", officer, outcome="No response")
+    svc.change_status(db, c, "Request sent", officer)
+    svc.change_status(db, c, "Moved offline", officer, note="HR email")
+    svc.change_status(db, d, "Messaged", officer)
+    svc.change_status(db, d, "Closed", officer, outcome="Hired")
+    dec9 = report(db, date(2026, 12, 9), date(2026, 12, 9))
+    assert [(x.name, x.closed_outcome) for x in dec9["results"]] == [("D", "Hired"), ("A", "No response")]
+    assert {x.name for x in dec9["warm_leads"]} == {"A", "C"}
+    assert dec9["companies_reached"] == ["Z"]  # A was contacted on 1 Dec, not in this period
+    assert report(db, date(2026, 12, 1), date(2026, 12, 9))["companies_reached"] == ["X", "Z"]
