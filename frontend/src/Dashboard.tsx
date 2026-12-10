@@ -7,9 +7,13 @@ export type Numbers = {
   closed_by_outcome: Record<string, number>; by_status: Record<string, number>;
 };
 
+// Tiles get the same colour as their bars, as a stripe on the left.
+const STRIPE: Record<string, string> = { "Contacted": "border-l-violet-600", "Replied": "border-l-pink-600",
+  "Moved offline": "border-l-amber-500", "Pending requests": "border-l-violet-400" };
+
 export function Tile({ label, value, hint }: { label: string; value: number; hint?: string }) {
   return (
-    <div className="card">
+    <div className={`card border-l-4 ${STRIPE[label] ?? "border-l-zinc-300"}`} style={{ printColorAdjust: "exact" }}>
       <div className="text-sm text-zinc-600">{label}</div>
       <div className="text-3xl font-bold text-violet-900">{value}</div>
       {hint && <div className="text-xs text-zinc-500">{hint}</div>}

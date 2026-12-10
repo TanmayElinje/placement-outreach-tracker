@@ -1,5 +1,15 @@
-// Plain HTML bar charts for the report: one colour (the app's violet), the numbers written on them,
-// and a hover tooltip on every bar. They print in colour too.
+// Plain HTML bar charts for the dashboard and report, with the numbers written on them and a hover
+// tooltip on every bar. They print in colour too.
+// Colours follow the status badges (grey = not started, violet = in progress, pink = replied,
+// amber = moved offline) and outcomes by meaning (green = good result, red = no, grey = nothing came of it).
+// Every bar is labelled, so colour is never the only way to tell them apart.
+export const COLOR: Record<string, string> = {
+  "New": "bg-zinc-400", "Request sent": "bg-violet-400", "Connected": "bg-violet-500", "Contacted": "bg-violet-600",
+  "Messaged": "bg-violet-700", "Replied": "bg-pink-600", "Moved offline": "bg-amber-500", "On hold": "bg-zinc-500",
+  "Closed": "bg-stone-400", "Drive or hired": "bg-emerald-600", "Drive happened": "bg-emerald-600", "Hired": "bg-emerald-700",
+  "Not hiring": "bg-red-500", "No response": "bg-zinc-400", "Wrong person": "bg-orange-400",
+  "Company engaged via another contact": "bg-sky-500",
+};
 const ink = { printColorAdjust: "exact", WebkitPrintColorAdjust: "exact" } as const;
 
 /** Horizontal bars with the label on the left and the value on the right. */
@@ -13,7 +23,7 @@ export function Bars({ title, rows }: { title: string; rows: [string, number][] 
           <div key={label} className="grid grid-cols-[10rem_1fr_2.5rem] items-center gap-2 text-sm" title={`${label}: ${v}`}>
             <span className="truncate">{label}</span>
             <div className="h-4">
-              {v > 0 && <div className="h-full rounded-r bg-violet-600" style={{ ...ink, width: `${(100 * v) / max}%`, minWidth: 4 }} />}
+              {v > 0 && <div className={`h-full rounded-r ${COLOR[label] ?? "bg-violet-600"}`} style={{ ...ink, width: `${(100 * v) / max}%`, minWidth: 4 }} />}
             </div>
             <span className={`text-right tabular-nums ${v ? "font-medium" : "text-zinc-400"}`}>{v}</span>
           </div>
