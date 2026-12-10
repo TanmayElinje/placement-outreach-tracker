@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { api, useLive } from "./api";
-import { Bars, Columns, overTime, toResult, type Timeline } from "./Charts";
+import { ChartSet, type Timeline } from "./Charts";
+
+const lastDay = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+};
 
 export type Numbers = {
   contacted: number; replied: number; moved_offline: number; pending_requests: number;
@@ -50,12 +55,8 @@ export function Dashboard() {
         <Tile label="Moved offline" value={n.moved_offline} />
         <Tile label="Pending requests" value={n.pending_requests} hint={asOf[0].toUpperCase() + asOf.slice(1)} />
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Columns title={`Contacts added, by ${n.timeline.step}`} points={overTime(n.timeline, "added")} />
-        <Bars title={`From contact to result (${period})`} rows={toResult(n)} />
-        <Bars title={`Closed (${period}), by outcome`} rows={Object.entries(n.closed_by_outcome)} />
-        <Bars title={`Contacts by status, ${asOf}`} rows={Object.entries(n.by_status)} />
-      </div>
+      <ChartSet n={n} timeline={n.timeline} period={period} inTitles asOf={asOf}
+        start={month ? month + "-01" : undefined} end={month ? lastDay(month) : undefined} />
     </div>
   );
 }

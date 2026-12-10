@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, fmtDate, fmtDay, todayIST, useLive, type ContactBrief, type UploadBrief } from "./api";
 import { Tile, type Numbers } from "./Dashboard";
-import { Bars, Columns, overTime, toResult, type Timeline } from "./Charts";
+import { ChartSet, overTime, type Timeline } from "./Charts";
 
 type Added = ContactBrief & { created_at: string; uploads: UploadBrief[] };
 type Lead = ContactBrief & { offline_note: string | null };
@@ -107,12 +107,7 @@ export function Report() {
           <Tile label="Moved offline" value={r.moved_offline} />
           <Tile label="Pending requests" value={r.pending_requests} hint={asOf[0].toUpperCase() + asOf.slice(1)} />
         </div>
-        <div className="grid gap-4 md:grid-cols-2 print:grid-cols-2">
-          <Columns title={`Contacts added, by ${r.timeline.step}`} points={timeline(r, "added")} />
-          <Bars title="From contact to result" rows={toResult(r)} />
-          <Bars title="Closed, by outcome" rows={Object.entries(r.closed_by_outcome)} />
-          <Bars title={`Contacts by status, ${asOf}`} rows={Object.entries(r.by_status)} />
-        </div>
+        <ChartSet n={r} timeline={r.timeline} start={from} end={to} period={period} inTitles={false} asOf={asOf} />
         <div className="card break-inside-avoid">
           <h2 className="mb-2 font-semibold">Companies reached ({r.companies_reached.length})</h2>
           <p className="text-sm">{r.companies_reached.join(", ") || "None in these dates."}</p>

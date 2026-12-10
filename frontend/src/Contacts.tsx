@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, useLive, useStored, rememberList, ago, fmtDate, go, STATUSES, todayIST, type OpenedFrom, type CompanyRow, type Contact, type ContactDetail } from "./api";
+import { api, useLive, useStored, rememberList, ago, fmtDate, go, STATUSES, todayIST, type ChartSection, type OpenedFrom, type CompanyRow, type Contact, type ContactDetail } from "./api";
 
 
 // Muted colours by stage: grey = not started, violet = in progress, pink = they replied, amber = needs care, stone = paused/finished.
@@ -70,6 +70,7 @@ export function Contacts({ readOnly = false }: { readOnly?: boolean }) {
   const [status, setStatus] = useStored("contacts.status", "");
   const [companyId, setCompanyId] = useStored("contacts.company", "");
   const [stale, setStale] = useStored("contacts.stale", false);
+  const [chart, setChart] = useStored<ChartSection | null>("contacts.section", null);  // a dashboard/report bar
   const [selected, setSelected] = useState<number[]>([]);
   const [marking, setMarking] = useState(false);
   const [rows, setRows] = useState<Contact[] | null>(null);
@@ -82,6 +83,11 @@ export function Contacts({ readOnly = false }: { readOnly?: boolean }) {
     if (status) params.set("status", status);
     if (companyId) params.set("company_id", companyId);
   if (stale) params.set("stale", "true");
+  if (chart) {
+    params.set("section", chart.kind);
+    params.set("key", chart.key);
+    if (chart.start && chart.end) { params.set("start", chart.start); params.set("end", chart.end); }
+  }
   const fetchRows = () => api<Contact[]>(`/contacts?${params}`).then(setRows, () => {});
   useEffect(() => {
     const t = setTimeout(fetchRows, 200); // wait for typing to pause
@@ -114,6 +120,12 @@ export function Contacts({ readOnly = false }: { readOnly?: boolean }) {
         {!readOnly && <button className="btn" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add contact"}</button>}
       </div>
       {adding && <AddContact companies={companies} />}
+      {chart && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-sm">
+          <span>From the chart: <b>{chart.label}</b>{rows && ` · ${rows.length} ${rows.length === 1 ? "person" : "people"}`}</span>
+          <button className="font-medium text-violet-700 hover:underline" onClick={() => setChart(null)}>Show everyone</button>
+        </div>
+      )}
       {selected.length > 0 && (
         <div className="sticky top-2 z-10 flex flex-wrap items-center gap-3 rounded-xl bg-violet-950 px-4 py-2.5 text-sm text-white shadow-lg">
           <span>{selected.length} selected</span>

@@ -83,6 +83,15 @@ export function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
   return [value, set];
 }
 
+/** One bar of a dashboard/report chart; Contacts lists the people it counts. Dates: IST, both included. */
+export type ChartSection = { kind: "status" | "reached" | "outcome" | "added"; key: string; start?: string; end?: string; label: string };
+export function openSection(section: ChartSection) {
+  const filters: [string, unknown][] = [["contacts.q", ""], ["contacts.status", ""], ["contacts.company", ""],
+    ["contacts.stale", false], ["contacts.section", section]];
+  try { for (const [k, v] of filters) sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ }
+  go("/contacts");
+}
+
 /** The list a contact was opened from (Today, Contacts, a company), so its page can offer Back and Next. */
 export type OpenedFrom = { label: string; back: string; ids: number[] };
 export function rememberList(from: OpenedFrom) {

@@ -118,4 +118,19 @@ def test_report_date_range(db, officer, monkeypatch):
     nov = dashboard_timeline(db, "2026-11")
     assert nov["step"] == "day" and len(nov["points"]) == 30 and nov["points"][-1]["start"] == "2026-11-30"
     assert dashboard_timeline(db)["points"][-1]["added"] >= 1  # all time runs up to today
+
+    # Each bar's list holds exactly the people it counts.
+    from app.services.dashboard import section
+
+    def names(kind, key, first=None, last=None):
+        return sorted(c.name for c in svc.list_contacts(db, ids=section(kind, key, first, last)))
+    d9 = (date(2026, 12, 9), date(2026, 12, 9))
+    assert names("reached", "Contacted", *d9) == ["C", "D"] and dec9["contacted"] == 2
+    assert names("reached", "Replied", *d9) == ["A"] and names("reached", "Moved offline", *d9) == ["C"]
+    assert names("outcome", "Drive or hired", *d9) == ["D"] and names("outcome", "No response") == ["A"]
+    assert names("status", "Closed") == ["A", "D"]
+    assert names("status", "Messaged", date(2026, 12, 1), date(2026, 12, 7)) == ["A"]  # as it stood on 7 Dec
+    assert names("added", "", date(2026, 12, 8), date(2026, 12, 8)) == ["B"]
+    with pytest.raises(svc.ServiceError):
+        section("reached", "Replied", date(2026, 12, 9), None)
     assert report(db, date(2026, 12, 1), date(2026, 12, 9))["companies_reached"] == ["X", "Z"]

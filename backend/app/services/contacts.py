@@ -427,14 +427,17 @@ def add_interaction(db: Session, contact: Contact, user: User, direction: str, t
 
 
 def list_contacts(db: Session, q: str | None = None, status: str | None = None,
-                  company_id: int | None = None, stale: bool = False) -> list[Contact]:
-    """Stale requests (Request sent > 21 days) only show under the Stale filter or when searching."""
+                  company_id: int | None = None, stale: bool = False, ids=None) -> list[Contact]:
+    """Stale requests (Request sent > 21 days) only show under the Stale filter, when searching, or when
+    opened from a chart (ids: a select of contact ids, see dashboard.section)."""
     stmt = select(Contact).join(Contact.company).order_by(Contact.updated_at.desc())
     is_stale = (Contact.status == "Request sent") & (Contact.status_changed_at < now() - STALE_AFTER)
     if stale:
         stmt = stmt.where(is_stale)
-    elif not q:
+    elif not q and ids is None:
         stmt = stmt.where(~is_stale)
+    if ids is not None:
+        stmt = stmt.where(Contact.id.in_(ids))
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(Contact.name.ilike(like), Contact.designation.ilike(like), Company.name.ilike(like)))

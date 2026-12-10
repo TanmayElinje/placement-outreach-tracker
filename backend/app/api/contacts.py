@@ -9,7 +9,7 @@ from ..models import Company, Contact, User
 from ..schemas import (AnswerIn, CompanyOut, CompanyRow, ContactDetail, ContactIn, ContactOut, ContactPatch,
                        DuplicateOf, FollowUpIn, IdsIn, InteractionIn, InteractionOut, StatusIn, StatusOut, TodayOut)
 from ..services import contacts as svc
-from ..services.dashboard import dashboard as dashboard_numbers, dashboard_timeline, report as report_numbers
+from ..services.dashboard import dashboard as dashboard_numbers, dashboard_timeline, report as report_numbers, section as chart_section
 from .auth import current_user, staff
 
 # Phase 1: contacts are officer/admin only. Uploaders get their own view in Phase 2 ("My uploads").
@@ -27,8 +27,10 @@ def _contact(db: Session, contact_id: int) -> Contact:
 
 @overview.get("/contacts", response_model=list[ContactOut])  # everyone may look; only staff change
 def list_contacts(q: str | None = None, status: str | None = None, company_id: int | None = None,
-                  stale: bool = False, db: Session = Depends(get_db)):
-    return svc.list_contacts(db, q, status, company_id, stale)
+                  stale: bool = False, section: str | None = None, key: str = "",
+                  start: date | None = None, end: date | None = None, db: Session = Depends(get_db)):
+    ids = chart_section(section, key, start, end) if section else None  # opened from a dashboard/report bar
+    return svc.list_contacts(db, q, status, company_id, stale, ids)
 
 
 @overview.get("/dashboard")

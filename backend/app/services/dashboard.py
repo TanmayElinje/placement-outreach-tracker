@@ -126,3 +126,27 @@ def dashboard_timeline(db: Session, month: str | None = None) -> dict:
     start, end = _range(first, last + timedelta(days=1))
     added = db.scalars(select(Contact).where(Contact.created_at >= start, Contact.created_at < end)).all()
     return _timeline(db, first, last, added)
+
+
+def section(kind: str, key: str, first: date | None = None, last: date | None = None):
+    """The ids of the contacts behind one bar of a dashboard or report chart, counted the same way as the bar.
+    first/last: the chart's IST dates (both included); none = all time."""
+    if (first is None) != (last is None) or (first and last < first):
+        raise ServiceError("Give both dates, From before To")
+    start, end = _range(first, last + timedelta(days=1)) if first else (None, None)
+    in_history = [StatusHistory.changed_at >= start, StatusHistory.changed_at < end] if first else []
+    if kind == "status" and first:  # where each person stood when the period ended
+        last_change = select(func.max(StatusHistory.id)).where(StatusHistory.changed_at < end).group_by(StatusHistory.contact_id)
+        return select(StatusHistory.contact_id).where(StatusHistory.id.in_(last_change), StatusHistory.to_status == key)
+    if kind == "status":
+        return select(Contact.id).where(Contact.status == key)
+    if kind == "reached":
+        statuses = CONTACTED if key == "Contacted" else (key,)
+        return select(StatusHistory.contact_id).where(StatusHistory.to_status.in_(statuses), *in_history)
+    if kind == "outcome":
+        outcomes = ("Drive happened", "Hired") if key == "Drive or hired" else (key,)
+        closed_in = [Contact.status_changed_at >= start, Contact.status_changed_at < end] if first else []
+        return select(Contact.id).where(Contact.status == "Closed", Contact.closed_outcome.in_(outcomes), *closed_in)
+    if kind == "added":
+        return select(Contact.id).where(*([Contact.created_at >= start, Contact.created_at < end] if first else []))
+    raise ServiceError("Unknown chart section")
