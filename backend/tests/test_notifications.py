@@ -51,6 +51,14 @@ def test_hod_screenshots_make_one_notice(db, officer, hod, monkeypatch, emails):
     assert emails == [(["officer@example.com"], n.text)]
 
 
+def test_notice_comes_right_after_reading(db, officer, hod, monkeypatch):
+    monkeypatch.setattr(extraction, "extract", lambda image: ([Person("Ravi", "HR", "TCS")], False))
+    usvc.save_upload(db, hod, PNG)
+    usvc.run_pending(sessionmaker(db.get_bind()))  # what the upload page and the scheduler call
+    [n] = notices(db)
+    assert n.text.startswith("HoD sent 1 screenshot: 1 new person.")
+
+
 def test_daily_list(db, officer, emails):
     factory = sessionmaker(db.get_bind())
     nsvc.daily(factory)

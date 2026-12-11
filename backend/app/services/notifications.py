@@ -70,7 +70,7 @@ def screenshots_read(session_factory=SessionLocal):
     with session_factory() as db:
         ups = db.scalars(select(Upload).join(User, Upload.uploaded_by == User.id).where(
             User.role == "uploader", Upload.extraction_status != "pending", Upload.officer_told.is_(False))
-            .order_by(Upload.id)).all()
+            .order_by(Upload.id).with_for_update(of=Upload, skip_locked=True)).all()  # two at once: told once
         if not ups:
             return
         people = [c for u in ups for c in u.contacts]

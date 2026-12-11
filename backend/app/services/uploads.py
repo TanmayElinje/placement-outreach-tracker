@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
 from ..models import Contact, ContactUpload, Upload, User
-from . import extraction
+from . import extraction, notifications
 from .contacts import UNKNOWN, ServiceError, add_contact, ist_date, find_company, find_same_person, similar_company
 
 log = logging.getLogger(__name__)
@@ -177,7 +177,8 @@ def run_pending(session_factory=SessionLocal):
             seen.append(upload.id)
             if not _process_safely(db, upload):
                 db.commit()
-                return  # LLM is down; try again later
+                break  # LLM is down; try again later
+    notifications.screenshots_read(session_factory)  # tell the officer about the HoD's batch right away
 
 
 def read_now(upload_id: int, session_factory=SessionLocal):
@@ -186,3 +187,4 @@ def read_now(upload_id: int, session_factory=SessionLocal):
         if upload := _claim(db, Upload.id == upload_id):
             _process_safely(db, upload)
         db.commit()
+    notifications.screenshots_read(session_factory)
