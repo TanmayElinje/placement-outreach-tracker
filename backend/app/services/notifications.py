@@ -88,7 +88,7 @@ def screenshots_read(session_factory=SessionLocal):
 
 def recent(db: Session, user: User) -> list[Notification]:
     return list(db.scalars(select(Notification).where(Notification.user_id == user.id)
-                           .order_by(Notification.id.desc()).limit(30)))
+                           .order_by(Notification.id.desc()).limit(100)))  # ponytail: older ones aren't shown
 
 
 def mark_read(db: Session, user: User):

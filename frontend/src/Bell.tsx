@@ -2,17 +2,20 @@ import { useState } from "react";
 import { ago, api, go, useLive } from "./api";
 
 type Notice = { id: number; text: string; link: string; created_at: string; read: boolean };
+const PAGE = 5;  // notices shown at a time; the buttons page through older and newer ones
 
 // The officer's notices (backend services/notifications.py): the 9:30 AM Today list and screenshots the HoD
 // sent. The same ones reach the Android app and, if set up, email. `side`: the panel opens to the right.
 export function Bell({ side = false }: { side?: boolean }) {
   const [notes, setNotes] = useState<Notice[]>([]);
   const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(0);  // position of the first notice shown
   useLive(() => api<Notice[]>("/notifications").then(setNotes), []);
   const unread = notes.filter(n => !n.read).length;
 
   const toggle = () => {
     setOpen(!open);
+    setStart(0);
     if (!open && unread) api("/notifications/read", "POST").catch(() => {});  // still shown bold until closed
     else if (open) setNotes(notes.map(n => ({ ...n, read: true })));
   };
@@ -33,13 +36,22 @@ export function Bell({ side = false }: { side?: boolean }) {
           ? "bottom-0 left-full ml-3" : "right-0 top-full mt-2"}`}>
           {notes.length === 0
             ? <p className="p-4 text-sm text-zinc-500">Nothing yet. The 9:30 AM list and screenshots from the HoD show up here.</p>
-            : notes.map(n => (
+            : notes.slice(start, start + PAGE).map(n => (
               <button key={n.id} onClick={() => follow(n)}
                 className={`block w-full border-b border-zinc-100 p-3 text-left text-sm last:border-0 hover:bg-violet-50 ${n.read ? "text-zinc-600" : "bg-violet-50/50"}`}>
                 <span className={`block whitespace-pre-line ${n.read ? "" : "font-semibold text-zinc-900"}`}>{n.text}</span>
                 <span className="mt-1 block text-xs text-zinc-400">{ago(n.created_at)}</span>
               </button>
             ))}
+          {notes.length > PAGE && (
+            <div className="flex items-center justify-between gap-2 border-t border-zinc-100 p-2 text-sm">
+              <button disabled={start === 0} onClick={() => setStart(start - PAGE)}
+                className="rounded-lg px-2 py-1 font-semibold text-violet-700 hover:bg-violet-50 disabled:invisible">Show previous 5</button>
+              <span className="text-xs text-zinc-400">{start + 1}–{Math.min(start + PAGE, notes.length)} of {notes.length}</span>
+              <button disabled={start + PAGE >= notes.length} onClick={() => setStart(start + PAGE)}
+                className="rounded-lg px-2 py-1 font-semibold text-violet-700 hover:bg-violet-50 disabled:invisible">Show 5 more</button>
+            </div>
+          )}
         </div>
       </>}
     </div>
