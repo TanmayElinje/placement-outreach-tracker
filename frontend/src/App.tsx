@@ -163,7 +163,7 @@ export default function App() {
     )}
     <div className="min-h-screen md:flex">
       {/* Desktop: sidebar */}
-      <aside className="hidden print:hidden! w-60 shrink-0 flex-col bg-linear-to-b from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:flex md:sticky md:top-0 md:h-screen">
+      <aside className="hidden print:hidden! w-60 shrink-0 flex-col bg-linear-to-b from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:flex md:sticky md:top-0 md:z-40 md:h-screen">
         <Brand />
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {groups.map(([title, links]) => (
