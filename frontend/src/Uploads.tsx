@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, useLive, ApiError, fmtDay, go, tabHeaders, todayIST, type ContactBrief, type ContactDetail, type Upload } from "./api";
+import { api, useLive, ApiError, fmtDay, go, tabHeaders, takeShared, todayIST, type ContactBrief, type ContactDetail, type Upload } from "./api";
 import { StatusBadge } from "./Contacts";
 import { Screenshot } from "./Screenshot";
 
@@ -36,6 +36,17 @@ export function UploadPage({ staff }: { staff: boolean }) {
     };
     addEventListener("paste", onPaste);
     return () => removeEventListener("paste", onPaste);
+  }, []);
+
+  // Screenshots shared from the phone's gallery to the Android app (android/): it opens this page with them.
+  useEffect(() => {
+    const take = () => {
+      const got = takeShared();
+      if (got.length) { setFiles(prev => [...prev, ...got]); setError(""); setRepeats([]); }
+    };
+    take();
+    addEventListener("shared", take);
+    return () => removeEventListener("shared", take);
   }, []);
 
   const submit = async () => {

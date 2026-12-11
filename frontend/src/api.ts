@@ -155,7 +155,7 @@ export const OUTCOMES = ["Drive happened", "Hired", "Not hiring", "No response",
 export const go = (path: string) => { location.hash = path; };
 
 // The Android app (android/) can't save blob: links or print a WebView itself, so it lends a hand.
-declare global { interface Window { Android?: { saveCsv(name: string, text: string): void; print(): void } } }
+declare global { interface Window { Android?: { saveCsv(name: string, text: string): void; print(): void; takeShared?(): string } } }
 export function saveCsv(name: string, text: string) {
   if (window.Android) return window.Android.saveCsv(name, text);
   const a = document.createElement("a");
@@ -163,5 +163,10 @@ export function saveCsv(name: string, text: string) {
   a.download = name;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+// Screenshots shared to the app from the gallery (taken once; empty in a browser or an older app).
+export function takeShared(): File[] {
+  const list: { name: string; type: string; data: string }[] = JSON.parse(window.Android?.takeShared?.() ?? "[]");
+  return list.map(f => new File([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], f.name, { type: f.type }));
 }
 export const printPage = () => window.Android ? window.Android.print() : print();

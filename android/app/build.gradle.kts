@@ -10,8 +10,8 @@ android {
         applicationId = "org.outreach.tracker"
         minSdk = 29  // Android 10: saves CSVs to Downloads without asking for storage permission
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

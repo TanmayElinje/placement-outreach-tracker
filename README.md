@@ -129,7 +129,7 @@ If Shavak already runs `cloudflared` for other projects, add the tracker to that
 
 ## Android app
 
-[android/](android/) is a small Kotlin app that opens the tracker's own website, so every screen and every website update shows up in it with no new APK. It adds only what a phone browser view can't do by itself: choosing screenshots from the gallery, saving CSVs to Downloads, printing the report (or saving it as PDF), and the back button. LinkedIn links open in the phone's browser or LinkedIn app. Needs Android 10 or newer.
+[android/](android/) is a small Kotlin app that opens the tracker's own website, so every screen and every website update shows up in it with no new APK. It adds only what a phone browser view can't do by itself: choosing screenshots from the gallery, sharing them to it from the gallery (Share → Outreach Tracker; they open on the Upload page, ready to send), saving CSVs to Downloads, printing the report (or saving it as PDF), and the back button. LinkedIn links open in the phone's browser or LinkedIn app. Needs Android 10 or newer.
 
 On first launch it asks for the tracker's address, the same one you'd type in a browser (e.g. `https://outreach.yourdomain.com` through the Cloudflare Tunnel below, which works in the office and outside; or `http://<Shavak IP>:8080`, office Wi-Fi only). If the address can't be reached later, it asks again.
 
