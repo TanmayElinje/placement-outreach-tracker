@@ -114,6 +114,34 @@ To bring your existing data instead of starting empty: run `./backup.sh` on the 
 
 Updating later: `git pull && docker compose up -d --build` on the server.
 
+## Reach Shavak from outside through a Cloudflare Tunnel
+
+If Shavak already runs `cloudflared` for other projects, add the tracker to that tunnel instead of setting up a cloud server: nothing moves, and the screenshot reader stays next to the data. Point the whole site at the tunnel (Shavak serves both the website and the API on one port); don't put the website on Cloudflare Pages separately, or the login cookie becomes cross-site.
+
+- Tunnel managed in the dashboard: Zero Trust → Networks → Tunnels → the tunnel → Public Hostname → Add: subdomain `outreach`, your domain, type **HTTP**, URL **`localhost:8080`** (your `WEB_PORT`).
+- Tunnel run from a `config.yml`: add, above the final catch-all rule, then restart `cloudflared`:
+  ```yaml
+    - hostname: outreach.yourdomain.com
+      service: http://localhost:8080
+  ```
+
+`https://outreach.yourdomain.com` then works from anywhere, and `http://<Shavak IP>:8080` still works in the office. Leave `COOKIE_SECURE` unset, so that office address keeps working (over the tunnel the cookie travels over HTTPS anyway). Optional: a Cloudflare Access policy on that hostname letting in only the officer's, HoD's and admin's emails, so nobody else even sees the login page.
+
+## Android app
+
+[android/](android/) is a small Kotlin app that opens the tracker's own website, so every screen and every website update shows up in it with no new APK. It adds only what a phone browser view can't do by itself: choosing screenshots from the gallery, saving CSVs to Downloads, printing the report (or saving it as PDF), and the back button. LinkedIn links open in the phone's browser or LinkedIn app. Needs Android 10 or newer.
+
+On first launch it asks for the tracker's address, the same one you'd type in a browser (e.g. `https://outreach.yourdomain.com` through the Cloudflare Tunnel below, which works in the office and outside; or `http://<Shavak IP>:8080`, office Wi-Fi only). If the address can't be reached later, it asks again.
+
+**Build the APK** (needs only Docker; the first build downloads a few GB), in PowerShell from the repo folder:
+
+```powershell
+docker run --rm -v "${PWD}/android:/app" -v "${PWD}/android/.android:/root/.android" -v outreach-gradle:/root/.gradle -w /app ghcr.io/cirruslabs/android-sdk:34 sh gradlew assembleDebug
+```
+
+The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Send it to the phones; each one allows "Install unknown apps" for the app it was opened from. `android/.android/` holds the signing key: keep it (it's not in git), because an APK signed with a different key won't install over the old one; the phone would have to uninstall first. Rebuild only when the app itself changes (`android/`), and raise `versionCode` in [android/app/build.gradle.kts](android/app/build.gradle.kts) when you do.
+
+
 ## Environment variables
 
 | Name | Purpose |

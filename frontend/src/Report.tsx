@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, fmtDate, fmtDay, todayIST, useLive, type ContactBrief, type UploadBrief } from "./api";
+import { api, printPage, saveCsv, fmtDate, fmtDay, todayIST, useLive, type ContactBrief, type UploadBrief } from "./api";
 import { Tile, type Numbers } from "./Dashboard";
 import { ChartSet, overTime, type Timeline } from "./Charts";
 
@@ -78,11 +78,7 @@ export function Report() {
       ...sections(r).flatMap(([title, head, rows]) => [[], [`${title} (${rows.length})`], head, ...rows]),
     ];
     const text = rows.map(row => row.map(v => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\r\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + text], { type: "text/csv" }));  // BOM so Excel reads ₹, é etc.
-    a.download = `outreach-report-${from}-to-${to}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    saveCsv(`outreach-report-${from}-to-${to}.csv`, text);
   };
 
   return (
@@ -94,7 +90,7 @@ export function Report() {
         <label className="flex items-center gap-2 text-sm">To
           <input type="date" className="input w-auto" value={to} min={from} onChange={e => e.target.value && setTo(e.target.value)} />
         </label>
-        <button className="btn ml-auto" onClick={() => print()} disabled={!r}>Print / save as PDF</button>
+        <button className="btn ml-auto" onClick={printPage} disabled={!r}>Print / save as PDF</button>
         <button className="btn-light" onClick={csv} disabled={!r}>Download for Excel</button>
       </div>
       {error && <p className="text-sm text-red-700">{error}</p>}

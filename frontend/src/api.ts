@@ -153,3 +153,15 @@ export const STATUSES = ["New", "Request sent", "Connected", "Messaged", "Replie
 export const OUTCOMES = ["Drive happened", "Hired", "Not hiring", "No response", "Wrong person",
   "Company engaged via another contact"];
 export const go = (path: string) => { location.hash = path; };
+
+// The Android app (android/) can't save blob: links or print a WebView itself, so it lends a hand.
+declare global { interface Window { Android?: { saveCsv(name: string, text: string): void; print(): void } } }
+export function saveCsv(name: string, text: string) {
+  if (window.Android) return window.Android.saveCsv(name, text);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + text], { type: "text/csv" }));  // BOM so Excel reads names, ₹ etc. as UTF-8
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+export const printPage = () => window.Android ? window.Android.print() : print();
