@@ -8,6 +8,7 @@ import { UploadPage, UploadsPage } from "./Uploads";
 import { Today } from "./Today";
 import { Dashboard } from "./Dashboard";
 import { Report } from "./Report";
+import { Bell } from "./Bell";
 
 const IDLE_MS = 30 * 60 * 1000; // same 30 minutes as IDLE_MINUTES in backend/app/services/users.py
 
@@ -73,6 +74,12 @@ export default function App() {
     return () => { clearInterval(timer); events.forEach(e => removeEventListener(e, active)); };
   }, [user]);
 
+  // In the Android app, the officer's phone gets notifications too: hand the app its key (it checks every 15 min).
+  useEffect(() => {
+    if (user?.role === "officer" && window.Android?.setAppKey)
+      api<{ key: string; after: number }>("/notifications/app-key", "POST").then(r => window.Android?.setAppKey?.(r.key, r.after)).catch(() => {});
+  }, [user]);
+
   const banner = trouble && (
     <div className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900">
       Can't reach the server right now. Your last changes may not be saved.
@@ -124,7 +131,12 @@ export default function App() {
   else page = <div className="card">Page not found.</div>;
 
   // Signs out this tab's account only; other accounts signed in in this browser stay signed in.
-  const logout = async () => { await api("/auth/logout", "POST").catch(() => {}); setTabAccount(null); setUser(null); };
+  // Logging out on purpose also stops the phone's notifications (timing out after 30 idle minutes doesn't).
+  const logout = async () => {
+    await api("/auth/logout", "POST").catch(() => {});
+    if (user.role === "officer") window.Android?.setAppKey?.("", 0);
+    setTabAccount(null); setUser(null);
+  };
   const roleLabel = { admin: "Admin", officer: "Placement officer", uploader: "Uploader" }[user.role];
   const navLink = ([key, label]: [string, string], mobile = false) => {
     const active = current === key;
@@ -162,8 +174,13 @@ export default function App() {
           ))}
         </nav>
         <div className="border-t border-white/15 p-4 text-sm">
-          <div className="font-semibold text-white">{user.name}</div>
-          <div className="mb-3 text-violet-300">{roleLabel}</div>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <div className="font-semibold text-white">{user.name}</div>
+              <div className="text-violet-300">{roleLabel}</div>
+            </div>
+            {user.role === "officer" && <Bell side />}
+          </div>
           <button className="w-full rounded-lg border border-white/25 px-3 py-1.5 text-violet-100 hover:bg-white/10" onClick={logout}>
             Log out
           </button>
@@ -175,6 +192,7 @@ export default function App() {
         <div className="flex items-center justify-between px-4 pt-3">
           <Brand compact />
           <div className="flex items-center gap-2">
+            {user.role === "officer" && <Bell />}
             <button className="rounded-lg border border-white/25 px-3 py-1 text-sm text-violet-100" onClick={logout}>Log out</button>
           </div>
         </div>

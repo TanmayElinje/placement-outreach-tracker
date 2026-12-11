@@ -52,7 +52,7 @@ export function Admin() {
       <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
         <table className="w-full text-sm">
           <thead className="bg-zinc-50 text-left text-zinc-600">
-            <tr><th className="p-2">Name</th><th className="p-2">Username</th><th className="p-2">Role</th><th className="p-2">Active</th><th className="p-2">Telegram</th><th /></tr>
+            <tr><th className="p-2">Name</th><th className="p-2">Username</th><th className="p-2">Role</th><th className="p-2">Active</th><th className="p-2">Email for notices</th><th className="p-2">Telegram</th><th /></tr>
           </thead>
           <tbody>
             {users.map(u => (
@@ -65,6 +65,12 @@ export function Admin() {
                   </select>
                 </td>
                 <td className="p-2"><input type="checkbox" checked={u.is_active} onChange={e => patch(u, { is_active: e.target.checked })} /></td>
+                <td className="p-2">
+                  {u.role === "officer"
+                    ? <input key={u.email ?? ""} className="input min-w-48" type="email" placeholder="name@example.com" defaultValue={u.email ?? ""}
+                        onBlur={e => e.target.value.trim() !== (u.email ?? "") && patch(u, { email: e.target.value })} />
+                    : <span className="text-zinc-400">Officers only</span>}
+                </td>
                 <td className="whitespace-nowrap p-2">
                   {u.telegram_linked
                     ? <>Linked <button className="btn-light ml-1" onClick={() => unlink(u)}>Unlink</button></>

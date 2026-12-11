@@ -1,6 +1,7 @@
 package org.outreach.tracker
 
 import android.app.Activity
+import android.Manifest
 import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Intent
@@ -25,7 +26,7 @@ import org.json.JSONObject
 
 // The tracker's own website in a WebView: every screen is the website's, so a website update needs no new APK.
 // The app adds only what a WebView can't do by itself: pick screenshots, take screenshots shared from the gallery,
-// save CSVs, print, and the back button.
+// save CSVs, print, the back button, and the officer's notifications (NoticeJob).
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var picked: ValueCallback<Array<Uri>>? = null
@@ -65,7 +66,7 @@ class MainActivity : Activity() {
         val url = prefs.getString("url", null)
         when {
             state != null -> web.restoreState(state)
-            url != null -> web.loadUrl(url)
+            url != null -> web.loadUrl(url.substringBefore('#') + linkOf(intent).let { if (it.isEmpty()) "" else "#/$it" })
             else -> askAddress(null)
         }
     }
@@ -74,7 +75,11 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         keepShared(intent)
         if (web.url != null) offerShared()
+        linkOf(intent).takeIf { it.isNotEmpty() && web.url != null }?.let { web.evaluateJavascript("location.hash = '/$it'", null) }
     }
+
+    // A tapped notification's page, e.g. "today" (only plain page names, as it goes into the address).
+    private fun linkOf(intent: Intent) = intent.getStringExtra("link")?.takeIf { it.matches(Regex("[a-z0-9/]+")) } ?: ""
 
     // Read shared screenshots right away (permission to read them can end with the share).
     @Suppress("DEPRECATION")
@@ -159,6 +164,20 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun takeShared(): String = synchronized(shared) { JSONArray(shared).toString().also { shared.clear() } }
+
+        // The officer is signed in (App.tsx): check for notices every 15 minutes. Empty key: logged out, stop.
+        @JavascriptInterface
+        fun setAppKey(key: String, after: Int) {
+            if (key.isEmpty()) {
+                prefs.edit().remove("key").apply()
+                NoticeJob.stop(this@MainActivity)
+                return
+            }
+            if (prefs.getString("key", null) != key) prefs.edit().putString("key", key).putInt("after", after).apply()
+            NoticeJob.start(this@MainActivity)
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) }
+        }
 
         @JavascriptInterface
         fun print() = runOnUiThread {

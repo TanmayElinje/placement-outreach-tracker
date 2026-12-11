@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .api import auth, contacts, uploads, users
+from .api import auth, contacts, notifications, uploads, users
 from .db import SessionLocal
 from .scheduler import scheduler
 from .services.contacts import DuplicateProfile, ServiceError
@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Placement Outreach Tracker", lifespan=lifespan)
-for r in (auth.router, contacts.router, contacts.overview, uploads.router, users.router):
+for r in (auth.router, contacts.router, contacts.overview, notifications.router, uploads.router, users.router):
     app.include_router(r)
 
 # Without Docker there's no nginx, so the backend also serves the built website (frontend/dist), if present.

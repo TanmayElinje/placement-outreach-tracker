@@ -124,6 +124,8 @@ Runs with **long polling** from the office server (no inbound connections needed
 
 Web app and bot use the same backend API. An action on one is instantly visible on the other.
 
+**Notifications (added later, officer only, not the HoD):** the 9:30 AM Today list, and screenshots the HoD sent once they've been read (one notice per batch). Each shows under a bell in the web app, as a phone notification in the Android app (checked every 15 minutes while the phone can reach the server), and by email through Gmail SMTP if set up.
+
 ## 11. Screenshot extraction
 
 - Vision LLM served by **Ollama on PARAM Shavak** (shared HPC; GPU availability varies). Default model: a ~7B vision model (e.g. Qwen2.5-VL 7B). Endpoint and model name come from config.

@@ -142,6 +142,16 @@ docker run --rm -v "${PWD}/android:/app" -v "${PWD}/android/.android:/root/.andr
 The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Send it to the phones; each one allows "Install unknown apps" for the app it was opened from. `android/.android/` holds the signing key: keep it (it's not in git), because an APK signed with a different key won't install over the old one; the phone would have to uninstall first. Rebuild only when the app itself changes (`android/`), and raise `versionCode` in [android/app/build.gradle.kts](android/app/build.gradle.kts) when you do.
 
 
+## Notifications
+
+For the placement officer only (not the HoD): the **9:30 AM Today list** (follow-ups due, people waiting on him, New contacts; nothing is sent on a day with nothing to do) and **screenshots the HoD sent**, once they've been read (one notice per batch, naming the people added). Each one shows:
+
+- **Under the bell** in the web app (sidebar on a computer, top bar on a phone), with a count of new ones. Tapping one opens Today or Uploads.
+- **As a phone notification** in the Android app, once the officer has signed in there (Android asks to allow notifications). The app checks every 15 minutes while the phone can reach the server, so on Shavak only on the office Wi-Fi. Logging out stops them; so does the admin changing the officer's password (a lost phone).
+- **By email**, if SMTP is set up and the admin has filled in the officer's "Email for notices" on the Users page.
+
+**Gmail as the mail server:** on the Gmail account that sends them, turn on 2-Step Verification, then create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). In `.env`: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USER=<that Gmail address>`, `SMTP_PASSWORD=<the 16-letter app password>`, and `APP_URL=http://<Shavak IP>:8080` for the link in each email. Restart the app. Shavak must be allowed to reach `smtp.gmail.com` on port 587: if no email arrives, look for "Couldn't send the email" in `data/logs/backend.log`. Email failing never stops anything else.
+
 ## Environment variables
 
 | Name | Purpose |
@@ -156,6 +166,7 @@ The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Send it to the p
 | `TELEGRAM_BOT_TOKEN` | From @BotFather. Empty = no bot (the `bot` container exits quietly). |
 | `DOMAIN`, `COMPOSE_FILE` | Public server only; see **Put it on the internet**. |
 | `TELEGRAM_BOT_USERNAME` | The bot's username without `@`. Optional; lets the Users page show a one-tap `t.me/...?start=CODE` link. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `APP_URL` | The officer's notices by email (see **Notifications**). Empty `SMTP_HOST` = no email. |
 | `DRIVE_INBOX_URL`, `DRIVE_INBOX_KEY`, `DRIVE_INBOX_USER` | Screenshots from outside the office, via Telegram + Google Drive: the Apps Script web app URL, its `KEY`, and the username whose uploads they become. Empty = off. |
 
 Screenshots are stored in the `screenshots` Docker volume; the database in `pgdata`.

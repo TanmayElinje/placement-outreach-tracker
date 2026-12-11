@@ -22,6 +22,7 @@ class UserOut(Orm):
     role: Role
     is_active: bool
     telegram_linked: bool
+    email: str | None
 
 
 class InviteOut(BaseModel):
@@ -41,6 +42,7 @@ class UserPatch(BaseModel):
     role: Role | None = None
     is_active: bool | None = None
     password: str | None = None
+    email: str | None = None
 
 
 class CompanyOut(Orm):

@@ -10,7 +10,7 @@ Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one pha
 
 - **Never automate LinkedIn.** No scraping, no login, no requests to linkedin.com from the server. The only LinkedIn-related code is building a search URL and normalising a pasted profile URL.
 - **No AI message drafting.** The LLM is used only to read screenshots.
-- **Free and self-hosted only.** No paid APIs or SaaS. Telegram Bot API is the only external service, plus, for screenshots from outside the office, a free Google Apps Script bot that drops them in Google Drive for Shavak to fetch (`drive-inbox/Code.gs`, `services/inbox.py`), since IT blocks Telegram on Shavak.
+- **Free and self-hosted only.** No paid APIs or SaaS. Telegram Bot API is the only external service, plus, for screenshots from outside the office, a free Google Apps Script bot that drops them in Google Drive for Shavak to fetch (`drive-inbox/Code.gs`, `services/inbox.py`), since IT blocks Telegram on Shavak; and Gmail SMTP (the user's choice) for the officer's notices by email.
 - **The app must work when the LLM is down.** Extraction failures never block uploads or manual entry.
 - Runs on the office network, or (decided later) on a free Oracle Cloud VM where only Caddy's HTTPS (80/443) is open; see README "Put it on the internet". Nothing else accepts inbound connections; the Telegram bot uses long polling.
 
@@ -20,7 +20,7 @@ Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one pha
 - **Database:** PostgreSQL 16
 - **Frontend:** React + Vite + TypeScript, Tailwind CSS. Responsive (works in a phone browser).
 - **Bot:** python-telegram-bot (v21+), long polling, its own process (`backend/bot.py`), using the same service layer. Mainly for the HoD to send screenshots from the phone; the officer gets cards and a 9:30 IST daily message.
-- **Scheduler:** APScheduler inside the backend: extraction retries and the Drive inbox fetch every 5 minutes, and the daily auto-close (00:05 IST and at startup). Reminders and the stale filter are worked out from stored dates, not by jobs. The daily 9:30 IST message runs in the bot process.
+- **Scheduler:** APScheduler inside the backend: extraction retries and the Drive inbox fetch every 5 minutes, and the daily auto-close (00:05 IST and at startup); the officer's notices (`services/notifications.py`): the Today list at 09:30 IST and HoD screenshots once read, every 5 minutes. Reminders and the stale filter are worked out from stored dates, not by jobs. The daily 9:30 IST message runs in the bot process.
 - **LLM:** Ollama HTTP API (`/api/chat` with images). Configured by env: `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `qwen2.5vl:7b`), `OLLAMA_TIMEOUT`.
 - **Auth:** username + password (bcrypt), JWT in httpOnly cookie. Roles: `admin`, `officer`, `uploader`.
 - **Packaging:** Docker Compose (postgres, backend, bot, frontend served by nginx; plus Caddy for HTTPS on the public server via `docker-compose.public.yml`). Screenshots in a mounted volume. On PARAM Shavak (no admin rights, so no Docker) `local.sh` runs the same pieces from a conda env instead, and the backend serves the built website itself (`WEB_DIR`); keep both ways working.
@@ -57,9 +57,10 @@ README.md
 
 ## Data model (starting point — adjust only if needed)
 
-- `users`: id, name, username, password_hash, role, telegram_chat_id (unique), is_active; plus `telegram_invites` (dropped in migration 0005, back in 0009)
+- `users`: id, name, username, password_hash, role, telegram_chat_id (unique), is_active, email, app_key (Android app's notification key); plus `telegram_invites` (dropped in migration 0005, back in 0009)
 - `companies`: id, name, normalised_name
-- `uploads`: id, uploaded_by, file_path, source (web), extraction_status (pending/done/failed), created_at
+- `uploads`: id, uploaded_by, file_path, source (web), extraction_status (pending/done/failed), created_at, officer_told
+- `notifications`: id, user_id, text, link, created_at, read_at (officer only; migration 0010)
 - `contacts`: id, upload_id, company_id, name, designation, profile_url (unique, nullable until found), status, closed_outcome, offline_note, follow_up_on (manual date), next_reminder_at, nudge_count, created_at, updated_at
 - `contact_uploaders`: contact_id, user_id (for "also uploaded by")
 - `interactions`: id, contact_id, direction (sent/received), text, occurred_at, logged_by

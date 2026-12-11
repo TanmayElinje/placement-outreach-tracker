@@ -1,6 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -26,6 +26,10 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20))
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, unique=True)
     is_active: Mapped[bool] = mapped_column(default=True)
+    email: Mapped[str | None] = mapped_column(String(200), nullable=True)  # officer's notices, if SMTP is set
+    # The Android app's key for reading this officer's notifications in the background (login cookies lapse
+    # after 30 idle minutes). Cleared when the admin changes the password.
+    app_key: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
 
     @property
     def telegram_linked(self) -> bool:
@@ -113,6 +117,7 @@ class Upload(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     unclear: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    officer_told: Mapped[bool] = mapped_column(default=False, server_default=false())  # notified once it was read
 
     uploader: Mapped[User] = relationship()
     contacts: Mapped[list[Contact]] = relationship(secondary="contact_uploads", viewonly=True, order_by="Contact.id")
@@ -166,3 +171,14 @@ class TelegramInvite(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Notification(Base):
+    """A notice for one officer: the bell in the web app, the Android app, and email."""
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    link: Mapped[str] = mapped_column(String(200), default="")  # page to open, e.g. "today"
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

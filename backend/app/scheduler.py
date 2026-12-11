@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from .db import SessionLocal
-from .services import inbox
+from .services import inbox, notifications
 from .services.contacts import auto_close_due
 from .services.uploads import run_pending
 
@@ -24,3 +24,8 @@ scheduler.add_job(_auto_close, "date", run_date=datetime.now(timezone.utc), id="
 
 # Screenshots sent from outside the office (Telegram -> Google Drive), when DRIVE_INBOX_URL is set.
 scheduler.add_job(inbox.pull, "interval", minutes=5, id="drive_inbox", next_run_time=datetime.now(timezone.utc))
+
+# The officer's notices (bell, Android app, email): the Today list at 09:30 IST, and screenshots the HoD sent
+# once they've been read.
+scheduler.add_job(notifications.daily, "cron", hour=9, minute=30, id="daily_notice")
+scheduler.add_job(notifications.screenshots_read, "interval", minutes=5, id="screenshots_notice")

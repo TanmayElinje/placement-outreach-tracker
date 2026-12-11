@@ -63,6 +63,12 @@ def update_user(db: Session, user: User, fields: dict, by: User | None = None) -
         if len(fields["password"]) < 8:
             raise ServiceError("Password must be at least 8 characters")
         user.password_hash = hash_password(fields["password"])
+        user.app_key = None  # a lost phone stops getting notices once the password is changed
+    if "email" in fields:
+        email = (fields["email"] or "").strip()
+        if email and "@" not in email:
+            raise ServiceError("That doesn't look like an email address")
+        user.email = email or None
     for key in ("name", "role", "is_active"):
         if key in fields and fields[key] is not None:
             setattr(user, key, fields[key])
