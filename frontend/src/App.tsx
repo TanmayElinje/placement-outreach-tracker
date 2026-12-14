@@ -43,13 +43,15 @@ function useRoute() {
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
-  return parse(hash);
+  // Straight there, with no page sliding in (after logging in).
+  const jump = (to: string) => { history.replaceState(null, "", to); shown.current = to; setHash(to); };
+  return [parse(hash), jump] as const;
 }
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const signIn = (u: User) => { forgetKept(); setTabAccount(u.id); setUser(u); };
-  const [section, id] = useRoute();
+  const [[section, id], jump] = useRoute();
   const [trouble, setTrouble] = useState(false); // server unreachable or erroring
   const [todayCount, setTodayCount] = useState(0);
   useEffect(() => {
@@ -101,7 +103,12 @@ export default function App() {
   );
 
   if (user === undefined) return banner || null;
-  if (!user) return <><Tooltip /><Backdrop /><Login onLogin={u => { setTimedOut(false); signIn(u); }}
+  if (!user) return <><Tooltip /><Backdrop /><Login onLogin={u => {
+    // Every login opens on the Dashboard, except when the Android app is holding shared screenshots: it asks for
+    // "#upload" (MainActivity.kt; our own links are "#/upload"), and they wait there.
+    if (location.hash !== "#upload") jump("#/dashboard");
+    setTimedOut(false); signIn(u);
+  }}
     notice={timedOut ? "You were logged out after 30 minutes without activity." : ""} /></>;
 
   const staff = user.role !== "uploader";
@@ -113,7 +120,7 @@ export default function App() {
     : [["Overview", [["dashboard", "Dashboard"], ["contacts", "Contacts"], ["companies", "Companies"]]],
        ["Screenshots", [["upload", "Upload"], ["uploads", "My screenshots"]]]];
   if (user.role === "admin") groups.push(["Settings", [["admin", "Users"]]]);
-  const current = section || (staff ? "today" : "upload");
+  const current = section || "dashboard";
 
   // Title + one plain sentence for each top-level page (detail pages have their own heading).
   const titles: Record<string, [string, string]> = {

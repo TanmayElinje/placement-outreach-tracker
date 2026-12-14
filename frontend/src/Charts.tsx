@@ -10,49 +10,26 @@ const who = (v: number) => v ? " (click to see who)" : "";
 const figure = (v: number) => `tabular-nums ${v ? "font-semibold text-slate-900" : "text-slate-400"}`;
 type Rows = { title: string; rows: [string, number][]; onPick: (label: string) => void };
 
-// A picture for each stage, filled, with its creases cut out in the panel's colour: a sealed envelope, an opened letter,
-// a telephone, a graduation cap.
-const STAGES = [
-  { ink: "text-accent-300", solid: "M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z", crease: "M3 7l9 6.5L21 7" },
-  { ink: "text-pink-400", solid: "M12 1.5L22 9v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V9z", crease: "M6 11V6.8h12V11M2.5 10.5L12 16.5l9.5-6" },
-  { ink: "text-amber-400", solid: "M7 2.5l3 5.5-2.3 2.2a14 14 0 0 0 6.1 6.1L16 14l5.5 3v3.5a1.5 1.5 0 0 1-1.6 1.5C10.5 21.3 2.7 13.5 2 4.1A1.5 1.5 0 0 1 3.5 2.5z", crease: "" },
-  { ink: "text-emerald-400", solid: "M12 4L0.5 9.5 12 15l8.5-4.070V17h2V9.5zM5 13.3V17c0 1.7 3.1 3 7 3s7-1.3 7-3v-3.7l-7 3.350z", crease: "" },
-];
+const BOX = ["bg-accent-100 text-accent-700", "bg-pink-50 text-pink-700", "bg-amber-50 text-amber-700", "bg-emerald-50 text-emerald-700"];
 
-/** Contacted to a drive or hire: a row of pictures for each stage, one for every person or every few. */
+/** Contacted to a drive or hire: a box for each stage, in its colour. */
 function Stages({ title, rows, onPick }: Rows) {
-  const first = rows[0][1], max = Math.max(...rows.map(([, v]) => v));
-  const each = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(n => max / n <= 40) ?? 1000;
+  const first = rows[0][1];
   return (
-    <section className="break-inside-avoid overflow-hidden rounded-2xl bg-accent-950 text-white shadow-lift print:border print:border-slate-300 print:bg-white print:text-black print:shadow-none">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-5 pb-3 sm:px-7 sm:pt-6">
-        <h2 className="text-base font-semibold text-white print:text-black">{title}</h2>
-        {max > 0 && <p className="text-sm text-accent-300 print:text-slate-600">Each picture is {each === 1 ? "one person" : `up to ${each} people`}</p>}
-      </div>
-      {rows.map(([label, v], i) => {
-        const { ink: colour, solid, crease } = STAGES[i];
-        return (
-          <button key={label} type="button" disabled={!v} onClick={() => onPick(label)} title={`${label}: ${v}${who(v)}`}
-            className="grid w-full cursor-pointer grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-4 border-t border-white/10 px-5 py-4 text-left transition-colors duration-150 enabled:hover:bg-white/8 disabled:cursor-default sm:grid-cols-[8rem_minmax(0,1fr)_9rem] sm:px-7 print:border-slate-200">
-            <span>
-              <span className={`block font-display text-4xl leading-none tabular-nums ${v ? "" : "text-accent-300"}`}><Count value={v} /></span>
-              <span className="mt-1.5 block text-sm text-accent-200 print:text-slate-700">{label}</span>
-              {i > 0 && first > 0 && <span className="block text-xs text-accent-300 sm:hidden print:hidden">{Math.round((100 * v) / first)}% of contacted</span>}
-            </span>
-            <span className={`flex flex-wrap gap-1.5 ${colour}`} style={ink} aria-hidden="true">
-              {Array.from({ length: Math.ceil(v / each) }, (_, n) => (
-                <svg key={n} viewBox="0 0 24 24" className="rise size-5 sm:size-7" style={{ ...ink, "--i": n / 3 } as React.CSSProperties}>
-                  <path d={solid} fill="currentColor" />
-                  {crease && <path d={crease} fill="none" strokeWidth="1.8" strokeLinejoin="round" className="stroke-accent-950 print:stroke-white" />}
-                </svg>
-              ))}
-            </span>
-            <span className="hidden text-right text-sm text-accent-300 tabular-nums sm:block print:block print:text-slate-600">
-              {i > 0 && first > 0 && `${Math.round((100 * v) / first)}% of contacted`}
+    <section className="break-inside-avoid">
+      <h2 className="mb-3 font-semibold">{title}</h2>
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4 print:grid-cols-4 print:gap-3">
+        {rows.map(([label, v], i) => (
+          <button key={label} type="button" disabled={!v} onClick={() => onPick(label)} title={`${label}: ${v}${who(v)}`} style={ink}
+            className={`flex cursor-pointer flex-col rounded-2xl border border-current/20 p-5 text-left shadow-sm transition-colors duration-150 enabled:hover:border-current/60 disabled:cursor-default sm:p-6 print:p-4 ${BOX[i]}`}>
+            <span className="block text-sm font-medium text-slate-700">{label}</span>
+            <span className="mt-3 block font-display text-5xl leading-none tabular-nums"><Count value={v} /></span>
+            <span className="mt-3 block text-sm text-slate-500">
+              {i === 0 ? "Request sent or messaged" : first ? `${Math.round((100 * v) / first)}% of contacted` : ""}
             </span>
           </button>
-        );
-      })}
+        ))}
+      </div>
     </section>
   );
 }
