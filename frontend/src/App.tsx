@@ -131,7 +131,7 @@ export default function App() {
     uploads: staff ? ["Screenshots", "Every screenshot sent in, and who was added from it."]
                    : ["My screenshots", "Screenshots you sent, and where each person is now."],
     dashboard: ["Dashboard", "How outreach is going, overall or month by month."],
-    report: ["Report for HoD", "Figures and new contacts for any dates. Print it, save it as PDF, or download it for Excel."],
+    report: ["Report for HoD", "The month's outreach on a page or two. Print it, save it as PDF, or download it for Excel."],
     admin: ["Users", "Who can log in and what they can do."],
   };
   const header = id ? null : titles[current];

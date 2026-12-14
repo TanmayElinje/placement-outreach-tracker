@@ -3,7 +3,7 @@ import { Waiting } from "./Art";
 import { api, useKept, useLive } from "./api";
 import { ChartSet, type Timeline } from "./Charts";
 
-const lastDay = (month: string) => {
+export const lastDay = (month: string) => {
   const [y, m] = month.split("-").map(Number);
   return `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
 };

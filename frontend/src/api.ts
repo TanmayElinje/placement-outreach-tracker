@@ -148,11 +148,11 @@ export const fmtDay = (day: string) =>
 
 export const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-/** Why this contact shows up on Today, in plain words (SPEC §6). */
-export function reminderReason(c: Contact): string {
-  if (c.follow_up_on) return "Follow-up date you set";
-  if (c.nudge_count === 0) return "No reply 5 days after your message. Nudge them on LinkedIn, then tap Nudged.";
-  return "Still no reply 10 days after your nudge. Nudge once more, then tap Nudged.";
+/** Why this contact is due on Today, and what to do about it, in plain words (SPEC §6). */
+export function reminderReason(c: Contact): [string, string] {
+  if (c.follow_up_on) return ["Your own date has come", "You asked to be reminded about them"];
+  if (c.nudge_count === 0) return ["No reply 5 days after your message", "Nudge them on LinkedIn, then tap Nudged"];
+  return ["Still no reply 10 days after your nudge", "Nudge once more, then tap Nudged"];
 }
 
 export const fmtDate = (iso: string) =>
