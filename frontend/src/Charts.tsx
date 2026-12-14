@@ -10,51 +10,49 @@ const who = (v: number) => v ? " (click to see who)" : "";
 const figure = (v: number) => `tabular-nums ${v ? "font-semibold text-slate-900" : "text-slate-400"}`;
 type Rows = { title: string; rows: [string, number][]; onPick: (label: string) => void };
 
-/** The ribbon's outline: as thick at each stop as the people who got there, level across the stop and easing into
- *  the next. 100 units a stop, 100 tall, around the middle. */
-function ribbon(values: number[]) {
-  const max = Math.max(1, ...values);
-  const half = values.map(v => v ? Math.max(1.5, (48 * v) / max) : 0.4);
-  const side = (sign: 1 | -1) => half.map((h, i) => [[i * 100 + (i ? 35 : 0), 50 + sign * h], [i * 100 + (i < half.length - 1 ? 65 : 100), 50 + sign * h]]).flat();
-  const [top, bottom] = [side(-1), side(1).reverse()];
-  const trace = (points: number[][]) => points.map(([x, y], n) => {
-    if (!n || n % 2) return `L${x} ${y}`;
-    const [px, py] = points[n - 1];
-    return `C${(px + x) / 2} ${py} ${(px + x) / 2} ${y} ${x} ${y}`;
-  }).join("");
-  return `M${trace(top).slice(1)}${trace(bottom)}Z`;
-}
+// A picture for each stage, filled, with its creases cut out in the panel's colour: a sealed envelope, an opened letter,
+// a telephone, a graduation cap.
+const STAGES = [
+  { ink: "text-accent-300", solid: "M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z", crease: "M3 7l9 6.5L21 7" },
+  { ink: "text-pink-400", solid: "M12 1.5L22 9v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V9z", crease: "M6 11V6.8h12V11M2.5 10.5L12 16.5l9.5-6" },
+  { ink: "text-amber-400", solid: "M7 2.5l3 5.5-2.3 2.2a14 14 0 0 0 6.1 6.1L16 14l5.5 3v3.5a1.5 1.5 0 0 1-1.6 1.5C10.5 21.3 2.7 13.5 2 4.1A1.5 1.5 0 0 1 3.5 2.5z", crease: "" },
+  { ink: "text-emerald-400", solid: "M12 4L0.5 9.5 12 15l8.5-4.070V17h2V9.5zM5 13.3V17c0 1.7 3.1 3 7 3s7-1.3 7-3v-3.7l-7 3.350z", crease: "" },
+];
 
-const STAGES = ["var(--color-accent-400)", "var(--color-pink-400)", "var(--color-amber-400)", "var(--color-emerald-400)"];
-
-/** Contacted to a drive or hire, as one ribbon. */
-function Funnel({ title, rows, onPick }: Rows) {
-  const first = rows[0][1];
+/** Contacted to a drive or hire: a row of pictures for each stage, one for every person or every few. */
+function Stages({ title, rows, onPick }: Rows) {
+  const first = rows[0][1], max = Math.max(...rows.map(([, v]) => v));
+  const each = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(n => max / n <= 40) ?? 1000;
   return (
     <section className="break-inside-avoid overflow-hidden rounded-2xl bg-accent-950 text-white shadow-lift print:border print:border-slate-300 print:bg-white print:text-black print:shadow-none">
-      <h2 className="px-5 pt-5 text-base font-semibold text-white sm:px-7 sm:pt-6 print:text-black">{title}</h2>
-      <div className="relative">
-        <div className="grid grid-cols-4">
-          {rows.map(([label, v], i) => (
-            <button key={label} type="button" disabled={!v} onClick={() => onPick(label)} title={`${label}: ${v}${who(v)}`}
-              className="flex cursor-pointer flex-col items-center px-1 pt-5 pb-5 text-center transition-colors duration-150 enabled:hover:bg-white/8 disabled:cursor-default">
-              <span className="font-display text-3xl leading-none tabular-nums sm:text-5xl"><Count value={v} /></span>
-              <span className="mt-2 min-h-8 text-xs leading-4 text-accent-200 sm:min-h-5 sm:text-sm print:text-slate-700">{label}</span>
-              <span className="h-28 sm:h-36" />
-              <span className="mt-3 h-5 text-xs leading-5 text-accent-300 tabular-nums sm:text-sm print:text-slate-600">
-                {i === 1 && first > 0 && <span className="hidden sm:inline">Reply rate </span>}{i > 0 && first > 0 && `${Math.round((100 * v) / first)}%`}
-              </span>
-            </button>
-          ))}
-        </div>
-        <svg viewBox={`0 0 ${rows.length * 100} 100`} preserveAspectRatio="none" aria-hidden="true" style={ink}
-          className="unroll pointer-events-none absolute inset-x-0 bottom-13 h-28 w-full sm:h-36">
-          <defs><linearGradient id="stages" gradientUnits="userSpaceOnUse" x1="0" x2={rows.length * 100}>
-            {STAGES.flatMap((c, i) => [0.3, 0.7].map(p => <stop key={i + p} offset={(i + p) / STAGES.length} stopColor={c} />))}
-          </linearGradient></defs>
-          <path d={ribbon(rows.map(([, v]) => v))} fill="url(#stages)" />
-        </svg>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-5 pb-3 sm:px-7 sm:pt-6">
+        <h2 className="text-base font-semibold text-white print:text-black">{title}</h2>
+        {max > 0 && <p className="text-sm text-accent-300 print:text-slate-600">Each picture is {each === 1 ? "one person" : `up to ${each} people`}</p>}
       </div>
+      {rows.map(([label, v], i) => {
+        const { ink: colour, solid, crease } = STAGES[i];
+        return (
+          <button key={label} type="button" disabled={!v} onClick={() => onPick(label)} title={`${label}: ${v}${who(v)}`}
+            className="grid w-full cursor-pointer grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-4 border-t border-white/10 px-5 py-4 text-left transition-colors duration-150 enabled:hover:bg-white/8 disabled:cursor-default sm:grid-cols-[8rem_minmax(0,1fr)_9rem] sm:px-7 print:border-slate-200">
+            <span>
+              <span className={`block font-display text-4xl leading-none tabular-nums ${v ? "" : "text-accent-300"}`}><Count value={v} /></span>
+              <span className="mt-1.5 block text-sm text-accent-200 print:text-slate-700">{label}</span>
+              {i > 0 && first > 0 && <span className="block text-xs text-accent-300 sm:hidden print:hidden">{Math.round((100 * v) / first)}% of contacted</span>}
+            </span>
+            <span className={`flex flex-wrap gap-1.5 ${colour}`} style={ink} aria-hidden="true">
+              {Array.from({ length: Math.ceil(v / each) }, (_, n) => (
+                <svg key={n} viewBox="0 0 24 24" className="rise size-5 sm:size-7" style={{ ...ink, "--i": n / 3 } as React.CSSProperties}>
+                  <path d={solid} fill="currentColor" />
+                  {crease && <path d={crease} fill="none" strokeWidth="1.8" strokeLinejoin="round" className="stroke-accent-950 print:stroke-white" />}
+                </svg>
+              ))}
+            </span>
+            <span className="hidden text-right text-sm text-accent-300 tabular-nums sm:block print:block print:text-slate-600">
+              {i > 0 && first > 0 && `${Math.round((100 * v) / first)}% of contacted`}
+            </span>
+          </button>
+        );
+      })}
     </section>
   );
 }
@@ -166,7 +164,7 @@ export function ChartSet({ n, timeline, start, end, period, inTitles, asOf }: {
   const points = overTime(timeline, "added");
   return (
     <div className="space-y-5">
-      <Funnel title={`From contact to result${suffix}`} rows={toResult(n)} onPick={key => key === "Drive or hired"
+      <Stages title={`From contact to result${suffix}`} rows={toResult(n)} onPick={key => key === "Drive or hired"
         ? open({ kind: "outcome", key, label: `Closed with a drive or hire, ${period}` })
         : open({ kind: "reached", key, label: `${key === "Contacted" ? "Contacted (request sent or messaged)" : key}, ${period}` })} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] print:grid-cols-[minmax(0,1fr)_15rem]">

@@ -32,7 +32,7 @@ Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one pha
 - Every status change goes through one function that writes `status_history` and recalculates the next reminder.
 - Timezone: store UTC, display and schedule in `Asia/Kolkata`.
 - Config via `.env`; provide `.env.example`. Never commit secrets.
-- Role checks on every endpoint. Uploaders (the HoD) can view all contacts, companies and screenshots but change nothing; their Uploads page lists only their own uploads; Today stays officer/admin only.
+- Role checks on every endpoint. Uploaders (the HoD) can view all contacts, companies and screenshots but change nothing; their My screenshots page lists only their own uploads; Today stays officer/admin only.
 - Tests: pytest for services (status transitions, reminder rules, dedupe, URL normalisation). Keep the reminder logic well tested — it's the trickiest part.
 - Plain-English labels in the UI exactly matching the status names in SPEC.md.
 

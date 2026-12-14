@@ -19,7 +19,7 @@ import { Tooltip } from "./Tooltip";
 const IDLE_MS = 30 * 60 * 1000; // same 30 minutes as IDLE_MINUTES in backend/app/services/users.py
 
 // The order of the menu: a page comes in from the side it lies on.
-const ORDER = ["today", "contacts", "companies", "upload", "uploads", "dashboard", "report", "admin"];
+const ORDER = ["dashboard", "today", "contacts", "companies", "upload", "uploads", "report", "admin"];
 const parse = (hash: string) => hash.replace(/^#\/?/, "").split("/");
 
 // Hash routing (#/contacts/3): no router dependency, no server fallback config.
@@ -106,11 +106,12 @@ export default function App() {
 
   const staff = user.role !== "uploader";
   const groups: [string, [string, string][]][] = staff
-    ? [["Daily work", [["today", "Today"], ["contacts", "Contacts"], ["companies", "Companies"]]],
-       ["Screenshots", [["upload", "Upload"], ["uploads", "Uploads"]]],
-       ["Reports", [["dashboard", "Dashboard"], ["report", "Report for HoD"]]]]
+    ? [["Overview", [["dashboard", "Dashboard"], ["today", "Today"]]],
+       ["People", [["contacts", "Contacts"], ["companies", "Companies"]]],
+       ["Screenshots", [["upload", "Upload"], ["uploads", "Screenshots"]]],
+       ["Reports", [["report", "Report for HoD"]]]]
     : [["Overview", [["dashboard", "Dashboard"], ["contacts", "Contacts"], ["companies", "Companies"]]],
-       ["Screenshots", [["upload", "Upload"], ["uploads", "My uploads"]]]];
+       ["Screenshots", [["upload", "Upload"], ["uploads", "My screenshots"]]]];
   if (user.role === "admin") groups.push(["Settings", [["admin", "Users"]]]);
   const current = section || (staff ? "today" : "upload");
 
@@ -120,8 +121,8 @@ export default function App() {
     contacts: ["Contacts", "Everyone being reached out to. Click a name to open it."],
     companies: ["Companies", "Each company and how many of its people are in the tracker."],
     upload: ["Upload screenshots", "Send LinkedIn screenshots. The people in them are added automatically."],
-    uploads: staff ? ["Uploads", "Every screenshot sent in, and who was added from it."]
-                   : ["My uploads", "Screenshots you sent, and where each person is now."],
+    uploads: staff ? ["Screenshots", "Every screenshot sent in, and who was added from it."]
+                   : ["My screenshots", "Screenshots you sent, and where each person is now."],
     dashboard: ["Dashboard", "How outreach is going, overall or month by month."],
     report: ["Report for HoD", "Figures and new contacts for any dates. Print it, save it as PDF, or download it for Excel."],
     admin: ["Users", "Who can log in and what they can do."],
@@ -239,7 +240,7 @@ function PhoneBars({ links, current, todayCount, user, roleLabel, logout }: Menu
   const [dark, turn] = useDark();
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [current]);
-  const first = ["today", "contacts", "upload", "dashboard", "uploads"].filter(k => links.some(([l]) => l === k)).slice(0, 4);
+  const first = ["dashboard", "today", "contacts", "upload", "uploads"].filter(k => links.some(([l]) => l === k)).slice(0, 4);
   const rest = links.filter(([k]) => !first.includes(k));
   const at = first.indexOf(current);
   const row = "flex h-12 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-700 active:bg-slate-100";
@@ -265,7 +266,7 @@ function PhoneBars({ links, current, todayCount, user, roleLabel, logout }: Menu
         {first.map(key => (
           <a key={key} href={`#/${key}`} aria-current={current === key ? "page" : undefined}
             className={`relative flex h-16 flex-col items-center justify-center gap-1 text-xs ${current === key ? "font-medium text-accent-700" : "text-slate-500"}`}>
-            <Icon name={key as IconName} className="size-5.5" />{links.find(([l]) => l === key)![1]}
+            <Icon name={key as IconName} className="size-5.5" />{links.find(([l]) => l === key)![1].replace("My s", "S") /* no room */}
             {key === "today" && <Waits n={todayCount} className="absolute top-1.5 left-1/2 ml-1.5" />}
           </a>
         ))}

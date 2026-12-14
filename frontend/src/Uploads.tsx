@@ -112,7 +112,7 @@ export function UploadPage({ staff }: { staff: boolean }) {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Just uploaded</h2>
-            <a className="btn-text -mr-2" href="#/uploads">{staff ? "All uploads" : "All my uploads"}<Icon name="next" className="size-4" /></a>
+            <a className="btn-text -mr-2" href="#/uploads">{staff ? "All screenshots" : "All my screenshots"}<Icon name="next" className="size-4" /></a>
           </div>
           <UploadList ids={ids} staff={staff} />
         </div>
@@ -155,7 +155,7 @@ function UploadList({ ids, staff, overview = false }: { ids?: number[]; staff: b
   }, [pending, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!rows) return <Waiting />;
-  if (!rows.length) return <p className="empty">No uploads yet</p>;
+  if (!rows.length) return <p className="empty">No screenshots yet</p>;
 
   const people = rows.flatMap(u => u.contacts);
   const count = (s: Stage) => s === "all" ? rows.length

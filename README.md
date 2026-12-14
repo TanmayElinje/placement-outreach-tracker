@@ -64,7 +64,7 @@ Before starting: Shavak must be able to reach Google (`curl -sI https://script.g
 5. **Let the HoD in:** he sends anything to the new bot; it replies with his chat number. Put that in `ALLOWED_CHATS` (several: separated by commas). Everyone else is turned away.
 6. **Web address for Shavak:** Deploy → New deployment → type **Web app**; Execute as **Me**, Who has access **Anyone** (the `KEY` keeps others out) → Deploy. Copy the web app URL. After changing the code later: Deploy → Manage deployments → edit → New version, so the URL stays the same.
 7. **`.env` on Shavak:** `DRIVE_INBOX_URL=<web app URL>`, `DRIVE_INBOX_KEY=<the KEY>`, `DRIVE_INBOX_USER=<the HoD's username in the app>`. Then `./local.sh stop && ./local.sh start`.
-8. **Try it:** send the bot a screenshot. Within 5 minutes it's on Uploads under the HoD's name. If not, look in `data/logs/backend.log` for "Drive inbox".
+8. **Try it:** send the bot a screenshot. Within 5 minutes it's on Screenshots under the HoD's name. If not, look in `data/logs/backend.log` for "Drive inbox".
 
 If Shavak is off, the screenshots wait in Drive. Telegram keeps unchecked messages for 24 hours, and the script checks every minute, so nothing is lost while Google is up.
 
@@ -146,7 +146,7 @@ The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Send it to the p
 
 For the placement officer only (not the HoD): the **9:30 AM Today list** (follow-ups due, people waiting on him, New contacts; nothing is sent on a day with nothing to do) and **screenshots the HoD sent**, once they've been read (one notice per batch, naming the people added). Each one shows:
 
-- **Under the bell** in the web app (sidebar on a computer, top bar on a phone), with a count of new ones. Tapping one opens Today or Uploads.
+- **Under the bell** in the web app (sidebar on a computer, top bar on a phone), with a count of new ones. Tapping one opens Today or Screenshots.
 - **As a phone notification** in the Android app, once the officer has signed in there (Android asks to allow notifications). The app checks every 15 minutes while the phone can reach the server, so on Shavak only on the office Wi-Fi. Logging out stops them; so does the admin changing the officer's password (a lost phone).
 - **By email**, if SMTP is set up and the admin has filled in the officer's "Email for notices" on the Users page.
 
@@ -183,7 +183,7 @@ Screenshots are stored in the `screenshots` Docker volume; the database in `pgda
 - **Upload** page (everyone): drop several screenshots at once. Each is saved, then read by the LLM in the background; the page updates itself and shows who was added.
 - One screenshot can contain several people (e.g. search results): one **New** contact each.
 - **LLM down?** The upload is still saved, shows "The screenshot reader is offline. It will retry automatically", and is retried every 5 minutes (and on backend start). If the LLM answers with nonsense 3 times, or finds nobody, the upload is marked as not readable. An answer that lists the same person twice, or stock names like "John Doe", counts as nonsense: the model didn't really see the image and made people up.
-- **Uploads** page (officer/admin): every upload with its people; **Add a person by hand** works for any upload (and stops automatic reading of it). **My uploads** (uploaders): only their own uploads and the current status of each person.
+- **Screenshots** page (officer/admin): every upload with its people; **Add a person by hand** works for any upload (and stops automatic reading of it). **My screenshots** (uploaders): only their own uploads and the current status of each person.
 - On the contact page, the officer is asked to confirm two things when they come up (contacts list marks these with **Check**):
   - *Close company name* ("Infosys Ltd" vs existing "Infosys"): **Yes, use Infosys** moves the contact; an emptied company is removed.
   - *Same name at the same company* as an existing contact: **Same person: merge** keeps the older contact (its status and history), adds the new screenshot and messages to it ("Uploaded by HoD, Officer"), and deletes the new one.
@@ -220,9 +220,9 @@ Three accounts: the **admin** (the platform's owner), the **placement officer** 
 
 ## Smaller additions
 
-- **The HoD sees Contacts and Companies** too, view only: every contact's page with its screenshot, status, messages and history, but no buttons to change anything. **My uploads** still lists only the HoD's own uploads, and Today stays the officer's.
-- **Same screenshot twice:** a file that is exactly one sent before (or appears twice in one batch) is refused with "… was already uploaded on 7 Nov 2026 by HoD. Remove it and send the rest." Nothing in that batch is saved; the chosen files stay on the Upload page with every repeat marked **REPEAT**, and **Remove repeats** takes out just those so the rest can be sent. A screenshot whose people were all deleted can be sent again; such screenshots, and duplicates merged into an earlier person, no longer show on Uploads. This only catches identical files: a new screenshot of the same profile is still caught later by the same-person check (**Check** → merge). Migration `0007` adds `uploads.sha256` and fingerprints the screenshots already stored.
-- **Delete a contact** (officer and admin): **Delete** next to **Edit details** on the contact's page, next to each person on **Uploads**, or tick several on **Contacts** and press **Delete** in the bar that appears (all after a "can't be undone" check). Any contact can be ticked; **Mark Request sent** in that bar only changes the New ones. Its messages and status history go too; the screenshot it came from stays. For mistakes and leftover duplicates; use **Same person: merge** when the app spots the duplicate itself.
+- **The HoD sees Contacts and Companies** too, view only: every contact's page with its screenshot, status, messages and history, but no buttons to change anything. **My screenshots** still lists only the HoD's own uploads, and Today stays the officer's.
+- **Same screenshot twice:** a file that is exactly one sent before (or appears twice in one batch) is refused with "… was already uploaded on 7 Nov 2026 by HoD. Remove it and send the rest." Nothing in that batch is saved; the chosen files stay on the Upload page with every repeat marked **REPEAT**, and **Remove repeats** takes out just those so the rest can be sent. A screenshot whose people were all deleted can be sent again; such screenshots, and duplicates merged into an earlier person, no longer show on Screenshots. This only catches identical files: a new screenshot of the same profile is still caught later by the same-person check (**Check** → merge). Migration `0007` adds `uploads.sha256` and fingerprints the screenshots already stored.
+- **Delete a contact** (officer and admin): **Delete** next to **Edit details** on the contact's page, next to each person on **Screenshots**, or tick several on **Contacts** and press **Delete** in the bar that appears (all after a "can't be undone" check). Any contact can be ticked; **Mark Request sent** in that bar only changes the New ones. Its messages and status history go too; the screenshot it came from stays. For mistakes and leftover duplicates; use **Same person: merge** when the app spots the duplicate itself.
 - **Duplicates with an Unknown company:** when the reader misses a company, the same name is enough for the "same person?" question. The question says when, by whom and where (website or Telegram) the original was first added.
 - **Company names from screenshots:** the reader is told to use only the current employer, never a college or a location, and anything after " · " (LinkedIn's "Company · School" line) is dropped. When the officer corrects a contact's company, the old misread company is removed if nobody else is at it; migration `0008` cleared the ones left behind earlier.
 - **Quicker day-to-day work:**
@@ -231,7 +231,7 @@ Three accounts: the **admin** (the platform's owner), the **placement officer** 
   - Once a New contact has a profile link, its page offers **Mark Request sent**.
   - Today's **Your move** has a **Messaged** button on Connected people.
   - Contacts: tick several **New** contacts and **Mark Request sent** for all of them at once.
-  - A short **Saved ✓** appears after any change; the Updated column reads "3 days ago" (hover for the exact time); Uploads say how many screenshots are still being read.
+  - A short **Saved ✓** appears after any change; the Updated column reads "3 days ago" (hover for the exact time); Screenshots says how many screenshots are still being read.
 - **Today** in the menu shows how many items are on the Today page.
 - **Live refresh:** every page checks for changes every 15 seconds (and when you come back to the tab), so what other people do shows up without reloading. Tabs in the background don't check. These automatic checks don't count as activity, so an untouched tab still logs out after 30 minutes (`useLive` in `frontend/src/api.ts`).
 - **Download CSV** on Contacts saves the contacts currently shown (after search and filters) as a spreadsheet that opens in Excel.

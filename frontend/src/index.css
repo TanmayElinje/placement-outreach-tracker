@@ -242,8 +242,6 @@ dialog::backdrop { backdrop-filter: blur(7px); }
 .grow-x { transform-origin: left; animation: grow-x 800ms var(--ease-out) 80ms backwards; }
 @keyframes grow-y { from { transform: scaleY(0); } }
 .grow-y { transform-origin: bottom; animation: grow-y 700ms var(--ease-out) calc(80ms + var(--i, 0) * 12ms) backwards; }
-@keyframes unroll { from { clip-path: inset(0 100% 0 0); } }
-.unroll { animation: unroll 1100ms var(--ease-out) 80ms backwards; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
 .toast-in { animation: toast-in 200ms var(--ease-out); }
 /* The postmark coming down on good news, held, then gone. */

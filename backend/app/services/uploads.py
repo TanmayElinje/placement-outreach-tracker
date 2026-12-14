@@ -85,7 +85,7 @@ def save_upload(db: Session, user: User, data: bytes, source: str = "web") -> Up
 
 
 def listed(upload: Upload) -> bool:
-    """Shown on Uploads unless nobody from it is left: everyone was deleted, or merged into a person who came
+    """Shown on Screenshots unless nobody from it is left: everyone was deleted, or merged into a person who came
     from an earlier screenshot (a duplicate). Screenshots still being read or that couldn't be read stay."""
     if upload.extraction_status != "done":
         return True

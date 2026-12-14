@@ -99,7 +99,7 @@ Screens, nothing more:
 4. **Contact page**: extracted fields (editable), screenshot, "Search on LinkedIn" link, profile URL field, status buttons, "Follow up on" date, message timeline, status history.
 5. **Companies**: list → company page with its contacts.
 6. **Upload**: drag-and-drop multiple screenshots; shows extraction results.
-7. **My uploads** (uploaders): their uploads and current status of each contact.
+7. **My screenshots** (uploaders): their uploads and current status of each contact.
 8. **Dashboard**: total contacted, replied, moved offline, closed by outcome; counts by status; simple filter by month. Plus count of pending connection requests.
 9. **Admin**: users, roles, Telegram invite codes.
 
