@@ -19,6 +19,7 @@ Read `SPEC.md` for what to build and `PLAN.md` for the build order. Work one pha
 - **Backend:** Python 3.11+, FastAPI, SQLAlchemy 2.x, Alembic, Pydantic v2
 - **Database:** PostgreSQL 16
 - **Frontend:** React + Vite + TypeScript, Tailwind CSS. Responsive (works in a phone browser).
+  Look (redesigned Dec 2026, theme in `frontend/src/index.css`): the world of post. Aubergine purple is the main colour, with pink = they replied, amber = waiting, green = a result, red = a problem; no teal, no blue. Light and dark. Status colours live in one place (`COLOR` in `Contacts.tsx`). Pop-ups use Astryx through `ask.tsx` (loaded on first use); never the browser's `confirm`/`prompt`/`alert`.
 - **Bot:** python-telegram-bot (v21+), long polling, its own process (`backend/bot.py`), using the same service layer. Mainly for the HoD to send screenshots from the phone; the officer gets cards and a 9:30 IST daily message.
 - **Scheduler:** APScheduler inside the backend: extraction retries and the Drive inbox fetch every 5 minutes, and the daily auto-close (00:05 IST and at startup); the officer's notices (`services/notifications.py`): the Today list at 09:30 IST; HoD screenshots are announced as soon as they are read, with a 5-minute check as backup. Reminders and the stale filter are worked out from stored dates, not by jobs. The daily 9:30 IST message runs in the bot process.
 - **LLM:** Ollama HTTP API (`/api/chat` with images). Configured by env: `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (default `qwen2.5vl:7b`), `OLLAMA_TIMEOUT`.

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { api, printPage, saveCsv, fmtDate, fmtDay, todayIST, useLive, type ContactBrief, type UploadBrief } from "./api";
-import { Tile, type Numbers } from "./Dashboard";
+import { Icon, Waiting } from "./Art";
+import { api, useKept, printPage, saveCsv, fmtDate, fmtDay, todayIST, useLive, type ContactBrief, type UploadBrief } from "./api";
+import { Pending, type Numbers } from "./Dashboard";
 import { ChartSet, overTime, type Timeline } from "./Charts";
 
 type Added = ContactBrief & { created_at: string; uploads: UploadBrief[] };
@@ -28,21 +29,24 @@ function sections(r: ReportData): [string, string[], Cell[][]][] {
 
 function List({ title, head, rows }: { title: string; head: string[]; rows: Cell[][] }) {
   return (
-    <div className="card overflow-x-auto break-inside-avoid">
-      <h2 className="mb-2 font-semibold">{title} ({rows.length})</h2>
+    <section className="rounded-2xl border border-slate-200 bg-paper shadow-sm">
+      <h2 className="flex items-baseline gap-2 px-5 pt-5 pb-3 font-semibold sm:px-6">{title}<span className="text-sm font-normal text-slate-500 tabular-nums">{rows.length}</span></h2>
       {rows.length ? (
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-zinc-600">{head.map(h => <th key={h} className="py-1.5 pr-3">{h}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr key={i} className="border-t border-zinc-100 align-top">
-                {row.map((v, j) => <td key={j} className="py-1.5 pr-3">{v}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : <p className="text-sm text-zinc-500">None in these dates.</p>}
-    </div>
+        <div className="overflow-x-auto pb-2">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-slate-200 text-left text-slate-500">
+              {head.map(h => <th key={h} className="py-2 pr-4 font-medium whitespace-nowrap first:pl-5 sm:first:pl-6">{h}</th>)}</tr></thead>
+            <tbody className="divide-y divide-slate-200">
+              {rows.map((row, i) => (
+                <tr key={i} className="break-inside-avoid align-top">
+                  {row.map((v, j) => <td key={j} className={`py-2.5 pr-4 first:pl-5 sm:first:pl-6 ${head[j] === "Name" ? "font-medium text-slate-900" : ""}`}>{v}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="px-5 pb-5 text-sm text-slate-500 sm:px-6">None in these dates</p>}
+    </section>
   );
 }
 
@@ -56,7 +60,7 @@ export function Report() {
   const today = todayIST();
   const [from, setFrom] = useState(today.slice(0, 8) + "01");
   const [to, setTo] = useState(today);
-  const [r, setR] = useState<ReportData | null>(null);
+  const [r, setR] = useKept<ReportData>(`report/${from}/${to}`);
   const [error, setError] = useState("");
   useLive(() => api<ReportData>(`/report?start=${from}&end=${to}`)
     .then(d => { setR(d); setError(""); }, e => setError(e.message)), [from, to]);
@@ -82,32 +86,29 @@ export function Report() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <label className="flex items-center gap-2 text-sm">From
-          <input type="date" className="input w-auto" value={from} max={to} onChange={e => e.target.value && setFrom(e.target.value)} />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end gap-2 print:hidden">
+        <label className="label">From
+          <input type="date" className="input mt-1.5" value={from} max={to} onChange={e => e.target.value && setFrom(e.target.value)} />
         </label>
-        <label className="flex items-center gap-2 text-sm">To
-          <input type="date" className="input w-auto" value={to} min={from} onChange={e => e.target.value && setTo(e.target.value)} />
+        <label className="label">To
+          <input type="date" className="input mt-1.5" value={to} min={from} onChange={e => e.target.value && setTo(e.target.value)} />
         </label>
-        <button className="btn ml-auto" onClick={printPage} disabled={!r}>Print / save as PDF</button>
-        <button className="btn-light" onClick={csv} disabled={!r}>Download for Excel</button>
+        <button className="btn sm:ml-auto" onClick={printPage} disabled={!r}><Icon name="print" className="size-4" />Print / save as PDF</button>
+        <button className="btn-light" onClick={csv} disabled={!r}><Icon name="download" className="size-4" />Download for Excel</button>
       </div>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      {!r && !error && <Waiting />}
       {r && <>
-        <h2 className="text-lg font-semibold">Outreach report: {period}</h2>
-        <p className="text-sm text-zinc-600">Counts are people, each counted once.</p>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 print:grid-cols-4">
-          <Tile label="Contacted" value={r.contacted} hint="Request sent or messaged" />
-          <Tile label="Replied" value={r.replied} hint={`Reply rate ${rate(r)}`} />
-          <Tile label="Moved offline" value={r.moved_offline} />
-          <Tile label="Pending requests" value={r.pending_requests} hint={asOf[0].toUpperCase() + asOf.slice(1)} />
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pt-3">
+          <h2 className="font-display text-2xl font-medium">Outreach report: {period}</h2>
+          <Pending n={r} asOf={asOf} />
         </div>
         <ChartSet n={r} timeline={r.timeline} start={from} end={to} period={period} inTitles={false} asOf={asOf} />
-        <div className="card break-inside-avoid">
-          <h2 className="mb-2 font-semibold">Companies reached ({r.companies_reached.length})</h2>
-          <p className="text-sm">{r.companies_reached.join(", ") || "None in these dates."}</p>
-        </div>
+        <section className="card break-inside-avoid sm:p-6">
+          <h2 className="flex items-baseline gap-2 font-semibold">Companies reached<span className="text-sm font-normal text-slate-500 tabular-nums">{r.companies_reached.length}</span></h2>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed">{r.companies_reached.join(", ") || "None in these dates"}</p>
+        </section>
         {sections(r).map(([title, head, rows]) => <List key={title} title={title} head={head} rows={rows} />)}
       </>}
     </div>

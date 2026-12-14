@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { api, useLive, setOnUnauthorized, setTabAccount, tabHeaders, type User } from "./api";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { api, forgetKept, useLive, setOnUnauthorized, setTabAccount, tabHeaders, type User } from "./api";
 import { Contacts } from "./Contacts";
 import { ContactPage } from "./ContactPage";
 import { Companies, CompanyPage } from "./Companies";
@@ -9,36 +10,48 @@ import { Today } from "./Today";
 import { Dashboard } from "./Dashboard";
 import { Report } from "./Report";
 import { Bell } from "./Bell";
+import { Backdrop, Icon, Mark, Postmark, type IconName } from "./Art";
+import { Messages } from "./ask";
+import { smoothly } from "./smooth";
+import { useDark } from "./theme";
+import { Tooltip } from "./Tooltip";
 
 const IDLE_MS = 30 * 60 * 1000; // same 30 minutes as IDLE_MINUTES in backend/app/services/users.py
+
+// The order of the menu: a page comes in from the side it lies on.
+const ORDER = ["today", "contacts", "companies", "upload", "uploads", "dashboard", "report", "admin"];
+const parse = (hash: string) => hash.replace(/^#\/?/, "").split("/");
 
 // Hash routing (#/contacts/3): no router dependency, no server fallback config.
 function useRoute() {
   const [hash, setHash] = useState(location.hash);
+  const shown = useRef(hash);
   useEffect(() => {
-    const on = () => setHash(location.hash);
+    const scrolled: Record<string, number> = {}; // where each list was, for coming back to it from one of its people
+    const on = () => {
+      const [from, to] = [shown.current, location.hash];
+      if (from === to) return;
+      shown.current = to;
+      scrolled[from] = scrollY;
+      const [[a, inA], [b, inB]] = [parse(from), parse(to)];
+      const side = inB ? "right" : inA ? "left" : ORDER.indexOf(b) >= ORDER.indexOf(a) ? "bottom" : "top";
+      smoothly(side, () => {
+        flushSync(() => setHash(to));
+        scrollTo(0, inA && !inB ? scrolled[to] ?? 0 : 0);
+      }, 40);
+    };
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
-  return hash.replace(/^#\/?/, "").split("/");
+  return parse(hash);
 }
-
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const signIn = (u: User) => { setTabAccount(u.id); setUser(u); };
+  const signIn = (u: User) => { forgetKept(); setTabAccount(u.id); setUser(u); };
   const [section, id] = useRoute();
   const [trouble, setTrouble] = useState(false); // server unreachable or erroring
   const [todayCount, setTodayCount] = useState(0);
-  // Brief "Saved" note after any change (api() fires "saved").
-  const [saved, setSaved] = useState(0);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const on = () => { setSaved(n => n + 1); clearTimeout(timer); timer = setTimeout(() => setSaved(0), 1800); };
-    addEventListener("saved", on);
-    return () => { removeEventListener("saved", on); clearTimeout(timer); };
-  }, []);
-
   useEffect(() => {
     setOnUnauthorized(() => setUser(null));
     const onTrouble = (e: Event) => setTrouble((e as CustomEvent<boolean>).detail);
@@ -81,15 +94,15 @@ export default function App() {
   }, [user]);
 
   const banner = trouble && (
-    <div className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900">
+    <div role="alert" className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900 print:hidden">
       Can't reach the server right now. Your last changes may not be saved.
-      <button className="font-semibold underline" onClick={() => location.reload()}>Try again</button>
+      <button className="cursor-pointer font-semibold underline" onClick={() => location.reload()}>Try again</button>
     </div>
   );
 
   if (user === undefined) return banner || null;
-  if (!user) return <Login onLogin={u => { setTimedOut(false); signIn(u); }}
-    notice={timedOut ? "You were logged out after 30 minutes without activity." : ""} />;
+  if (!user) return <><Tooltip /><Backdrop /><Login onLogin={u => { setTimedOut(false); signIn(u); }}
+    notice={timedOut ? "You were logged out after 30 minutes without activity." : ""} /></>;
 
   const staff = user.role !== "uploader";
   const groups: [string, [string, string][]][] = staff
@@ -124,11 +137,11 @@ export default function App() {
   else if (current === "contacts") page = <Contacts readOnly={!staff} />;
   else if (current === "companies" && id) page = <CompanyPage id={Number(id)} />;
   else if (current === "companies") page = <Companies />;
-  else if (!staff) page = <div className="card">Page not found.</div>;
+  else if (!staff) page = <p className="empty">Page not found.</p>;
   else if (current === "today") page = <Today />;
   else if (current === "report") page = <Report />;
   else if (current === "admin" && user.role === "admin") page = <Admin />;
-  else page = <div className="card">Page not found.</div>;
+  else page = <p className="empty">Page not found.</p>;
 
   // Signs out this tab's account only; other accounts signed in in this browser stay signed in.
   // Logging out on purpose also stops the phone's notifications (timing out after 30 idle minutes doesn't).
@@ -138,75 +151,22 @@ export default function App() {
     setTabAccount(null); setUser(null);
   };
   const roleLabel = { admin: "Admin", officer: "Placement officer", uploader: "Uploader" }[user.role];
-  const navLink = ([key, label]: [string, string], mobile = false) => {
-    const active = current === key;
-    return (
-      <a key={key} href={`#/${key}`} aria-current={active ? "page" : undefined}
-        className={mobile
-          ? `rounded-full px-3 py-1.5 text-sm ${active ? "bg-white font-semibold text-violet-900" : "text-violet-100"}`
-          : `block rounded-lg border-l-4 px-3 py-2 text-sm ${active
-              ? "border-pink-400 bg-white/15 font-semibold text-white"
-              : "border-transparent text-violet-100 hover:bg-white/10 hover:text-white"}`}>
-        {label}
-        {key === "today" && todayCount > 0 &&
-          <span className="ml-2 rounded-full bg-pink-500 px-2 py-0.5 text-xs font-semibold text-white">{todayCount}</span>}
-      </a>
-    );
-  };
+  const links = groups.flatMap(([, l]) => l);
 
   return (
     <>{banner}
-    {saved > 0 && (
-      <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-violet-950 px-4 py-2 text-sm font-medium text-white shadow-lg">
-        Saved ✓
-      </div>
-    )}
+    <Tooltip />
+    <Backdrop />
+    <Messages />
     <div className="min-h-screen md:flex">
-      {/* Desktop: sidebar */}
-      <aside className="hidden print:hidden! w-60 shrink-0 flex-col bg-linear-to-b from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:flex md:sticky md:top-0 md:z-40 md:h-screen">
-        <Brand />
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-          {groups.map(([title, links]) => (
-            <div key={title}>
-              <div className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-violet-300/80">{title}</div>
-              <div className="space-y-0.5">{links.map(l => navLink(l))}</div>
-            </div>
-          ))}
-        </nav>
-        <div className="border-t border-white/15 p-4 text-sm">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div>
-              <div className="font-semibold text-white">{user.name}</div>
-              <div className="text-violet-300">{roleLabel}</div>
-            </div>
-            {user.role === "officer" && <Bell side />}
-          </div>
-          <button className="w-full rounded-lg border border-white/25 px-3 py-1.5 text-violet-100 hover:bg-white/10" onClick={logout}>
-            Log out
-          </button>
-        </div>
-      </aside>
-
-      {/* Phones: top bar + sideways-scrolling menu */}
-      <div className="bg-linear-to-r from-violet-950 via-violet-900 to-fuchsia-900 text-violet-50 md:hidden print:hidden">
-        <div className="flex items-center justify-between px-4 pt-3">
-          <Brand compact />
-          <div className="flex items-center gap-2">
-            {user.role === "officer" && <Bell />}
-            <button className="rounded-lg border border-white/25 px-3 py-1 text-sm text-violet-100" onClick={logout}>Log out</button>
-          </div>
-        </div>
-        <nav className="flex gap-1 overflow-x-auto whitespace-nowrap px-3 py-3">
-          {groups.flatMap(([, links]) => links).map(l => navLink(l, true))}
-        </nav>
-      </div>
-
-      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 md:px-8 md:py-8">
+      <Rail groups={groups} current={current} todayCount={todayCount} user={user} roleLabel={roleLabel} logout={logout} />
+      <PhoneBars links={links} current={current} todayCount={todayCount} user={user} roleLabel={roleLabel} logout={logout} />
+      <main className="min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-6 md:px-10 md:py-10 print:p-0">
         <div className="mx-auto max-w-6xl">
           {header && (
-            <div className="mb-6">
-              <h1 className="text-2xl font-bold tracking-tight text-violet-950">{header[0]}</h1>
-              <p className="mt-1 text-sm text-zinc-500">{header[1]}</p>
+            <div className="mb-6 md:mb-8 print:hidden">
+              <h1 className="text-3xl leading-tight md:text-4xl">{header[0]}</h1>
+              <p className="mt-1.5 max-w-2xl text-sm text-slate-500">{header[1]}</p>
             </div>
           )}
           {page}
@@ -217,47 +177,151 @@ export default function App() {
   );
 }
 
-function Brand({ compact = false }: { compact?: boolean }) {
+type Menu = { current: string; todayCount: number; user: User; roleLabel: string; logout: () => void };
+const Waits = ({ n, className = "" }: { n: number; className?: string }) =>
+  n > 0 ? <span className={`rounded-full bg-pink-600 px-1.5 text-center text-xs leading-5 font-semibold text-white tabular-nums ${className}`}>{n > 99 ? "99+" : n}</span> : null;
+
+/** The words beside the icons: there only while the menu is out. */
+const REVEAL = "whitespace-nowrap opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-has-focus-visible:opacity-100 group-has-[[role=dialog]]:opacity-100 in-data-[menu=out]:opacity-100";
+const ROW = "relative flex h-10 w-full cursor-pointer items-center gap-4 rounded-lg px-3.5 text-left text-sm transition-colors duration-150";
+
+/** Computers: a slim strip of icons that comes out over the page while the mouse is on it, so the work beside it
+ *  never shifts. It stays out for the keyboard, and while the notifications opened from it are open. */
+function Rail({ groups, current, todayCount, user, roleLabel, logout }: Menu & { groups: [string, [string, string][]][] }) {
+  const [dark, turn] = useDark();
+  const quiet = `${ROW} text-accent-200 hover:bg-white/10 hover:text-white`;
   return (
-    <div className={`flex items-center gap-3 ${compact ? "" : "px-5 pb-2 pt-6"}`}>
-      <div className="grid h-9 w-9 place-items-center rounded-lg bg-linear-to-br from-pink-500 to-violet-600 text-sm font-extrabold text-white">OT</div>
-      <div className="leading-tight">
-        <div className="font-bold text-white">Outreach Tracker</div>
-        {!compact && <div className="text-xs text-violet-300">C-DAC Mumbai · Placements</div>}
-      </div>
-    </div>
+    <>
+      <div className="hidden w-16 shrink-0 md:block print:hidden" aria-hidden="true" />
+      <aside className="menu group fixed inset-y-0 left-0 z-40 hidden w-16 flex-col overflow-hidden text-accent-100 transition-[width,box-shadow] duration-200 ease-out hover:w-60 hover:shadow-2xl has-focus-visible:w-60 has-[[role=dialog]]:w-60 in-data-[menu=out]:w-60 md:flex print:hidden">
+        {/* The glass is a pane of its own: on the menu itself its blur would shut the notifications inside. */}
+        <span className="absolute inset-0 bg-accent-950/95 backdrop-blur-xl" />
+        <a href="#/" className="relative flex h-20 shrink-0 items-center gap-3.5 px-4 text-white short:h-16" aria-label="Outreach Tracker, first page">
+          <Mark className="size-8 shrink-0" />
+          <span className={`leading-tight ${REVEAL}`}>
+            <span className="block font-display text-base font-medium">Outreach Tracker</span>
+            <span className="block text-xs text-accent-300">C-DAC Mumbai · Placements</span>
+          </span>
+        </a>
+        <nav className="relative flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-2 short:space-y-2">
+          {groups.map(([title, links]) => (
+            <div key={title} role="group" aria-label={title} className="space-y-0.5 border-t border-white/10 pt-4 first:border-0 first:pt-0 short:pt-2">
+              {links.map(([key, label]) => (
+                <a key={key} href={`#/${key}`} aria-current={current === key ? "page" : undefined}
+                  className={`${ROW} ${current === key
+                    ? "bg-white/14 font-medium text-white before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-amber-400"
+                    : "text-accent-200 hover:bg-white/10 hover:text-white"}`}>
+                  <Icon name={key as IconName} />
+                  <span className={`flex-1 ${REVEAL}`}>{label}</span>
+                  {key === "today" && <Waits n={todayCount} className={REVEAL} />}
+                  {key === "today" && todayCount > 0 &&
+                    <span className="absolute top-2 left-7 size-2 rounded-full bg-pink-500 transition-opacity group-hover:opacity-0" />}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="relative space-y-0.5 border-t border-white/10 px-2 py-3">
+          {user.role === "officer" && <Bell row={quiet} reveal={REVEAL} />}
+          <button className={quiet} onClick={turn}><Icon name={dark ? "sun" : "moon"} /><span className={REVEAL}>{dark ? "Light mode" : "Dark mode"}</span></button>
+          <button className={quiet} onClick={logout}><Icon name="logout" /><span className={REVEAL}>Log out</span></button>
+          <div className={`px-3.5 pt-2 text-xs text-accent-300 ${REVEAL}`}>
+            <span className="block truncate text-sm font-medium text-white">{user.name}</span>{roleLabel}
+          </div>
+        </div>
+      </aside>
+    </>
   );
 }
 
+/** Phones: the name on top, the pages used most under the thumb, and the rest behind More. */
+function PhoneBars({ links, current, todayCount, user, roleLabel, logout }: Menu & { links: [string, string][] }) {
+  const [dark, turn] = useDark();
+  const [more, setMore] = useState(false);
+  useEffect(() => setMore(false), [current]);
+  const first = ["today", "contacts", "upload", "dashboard", "uploads"].filter(k => links.some(([l]) => l === k)).slice(0, 4);
+  const rest = links.filter(([k]) => !first.includes(k));
+  const at = first.indexOf(current);
+  const row = "flex h-12 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-700 active:bg-slate-100";
+  return (
+    <>
+      <header className="topbar flex items-center justify-between bg-accent-950 px-4 py-2.5 text-white md:hidden print:hidden">
+        <a href="#/" className="flex items-center gap-3"><Mark className="size-7" /><span className="font-display text-base font-medium">Outreach Tracker</span></a>
+        {user.role === "officer" && <Bell />}
+      </header>
+      {more && <div className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={() => setMore(false)} />}
+      {more && (
+        <div className="rise glass fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl p-2 md:hidden">
+          <p className="px-3 pt-1 pb-2 text-xs text-slate-500"><span className="font-medium text-slate-900">{user.name}</span> · {roleLabel}</p>
+          {rest.map(([key, label]) => <a key={key} href={`#/${key}`} className={`${row} ${current === key ? "text-accent-700" : ""}`}><Icon name={key as IconName} />{label}</a>)}
+          <button className={row} onClick={turn}><Icon name={dark ? "sun" : "moon"} />{dark ? "Light mode" : "Dark mode"}</button>
+          <button className={row} onClick={logout}><Icon name="logout" />Log out</button>
+        </div>
+      )}
+      <nav aria-label="Pages" className="tabs glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
+        {/* The marker slides to the page you're on. */}
+        <span aria-hidden="true" className="absolute top-0 left-0 h-0.5 w-1/5 bg-accent-600 transition-transform duration-300 ease-out dark:bg-accent-400"
+          style={{ transform: `translateX(${(at < 0 ? 4 : at) * 100}%)` }} />
+        {first.map(key => (
+          <a key={key} href={`#/${key}`} aria-current={current === key ? "page" : undefined}
+            className={`relative flex h-16 flex-col items-center justify-center gap-1 text-xs ${current === key ? "font-medium text-accent-700" : "text-slate-500"}`}>
+            <Icon name={key as IconName} className="size-5.5" />{links.find(([l]) => l === key)![1]}
+            {key === "today" && <Waits n={todayCount} className="absolute top-1.5 left-1/2 ml-1.5" />}
+          </a>
+        ))}
+        <button onClick={() => setMore(!more)} aria-expanded={more}
+          className={`flex h-16 flex-col items-center justify-center gap-1 text-xs ${at < 0 || more ? "font-medium text-accent-700" : "text-slate-500"}`}>
+          <Icon name={more ? "close" : "more"} className="size-5.5" />More
+        </button>
+      </nav>
+    </>
+  );
+}
+
+/** The form is a letter coming up out of its envelope. */
 function Login({ onLogin, notice }: { onLogin: (u: User) => void; notice: string }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [dark, turn] = useDark();
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     try { onLogin(await api<User>("/auth/login", "POST", { username, password })); }
     catch (err: any) { setError(err.message); }
   };
   return (
-    <div className="grid min-h-screen place-items-center bg-linear-to-br from-violet-950 via-violet-900 to-fuchsia-900 px-4">
-    <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-xl sm:p-8">
-      <div className="flex items-center gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-lg bg-linear-to-br from-pink-500 to-violet-600 font-extrabold text-white">OT</div>
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-5 py-10 short:py-4">
+      <button onClick={turn} title={dark ? "Light mode" : "Dark mode"} aria-label={dark ? "Light mode" : "Dark mode"}
+        className="absolute top-4 right-4 grid size-11 cursor-pointer place-items-center rounded-lg text-slate-600 hover:bg-slate-900/5"><Icon name={dark ? "sun" : "moon"} /></button>
+      <header className="rise flex items-center gap-4 text-accent-700">
+        <Mark className="size-12" />
         <div>
-          <h1 className="text-lg font-bold">Outreach Tracker</h1>
-          <p className="text-xs text-zinc-500">C-DAC Mumbai · PGCP-AI placements</p>
+          <p className="font-display text-2xl leading-tight font-medium text-slate-900 sm:text-3xl">Outreach Tracker</p>
+          <p className="text-sm text-slate-500">C-DAC Mumbai · PGCP-AI placements</p>
         </div>
+      </header>
+      <div className="relative mt-10 w-full max-w-md short:mt-4">
+        {/* Back of the envelope, with its flap open behind the letter. */}
+        <div className="absolute inset-x-0 bottom-0 h-64 rounded-b-2xl bg-accent-800" aria-hidden="true" />
+        <div className="envelope-flap absolute inset-x-0 bottom-64 h-28 bg-accent-700" aria-hidden="true" />
+        <form onSubmit={submit} className="letter relative mx-4 space-y-4 rounded-t-xl bg-paper px-6 pt-7 pb-36 shadow-lift sm:mx-6 sm:px-8">
+          <div className="flex items-start justify-between">
+            <h1 className="text-2xl">Log in</h1>
+            <Postmark round="PLACEMENTS · C-DAC MUMBAI · OUTREACH ·" lines={[String(new Date().getFullYear())]} className="-mt-3 -mr-3 h-16 text-accent-500/70" />
+          </div>
+          <label className="label">Username
+            <input className="input mt-1.5" value={username} onChange={e => setUsername(e.target.value)} autoFocus autoComplete="username" />
+          </label>
+          <label className="label">Password
+            <input className="input mt-1.5" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+          </label>
+          {notice && !error && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
+          {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+          <button className="btn w-full">Log in</button>
+        </form>
+        {/* The front of it: the letter stands in the pocket. */}
+        <div className="envelope-pocket pointer-events-none absolute inset-x-0 bottom-0 h-40 rounded-b-2xl bg-accent-900" aria-hidden="true" />
       </div>
-      <label className="block text-sm font-medium text-zinc-700">Username
-        <input className="input" value={username} onChange={e => setUsername(e.target.value)} autoFocus autoComplete="username" />
-      </label>
-      <label className="block text-sm font-medium text-zinc-700">Password
-        <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
-      </label>
-      {notice && !error && <p className="rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">{notice}</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      <button className="btn w-full">Log in</button>
-    </form>
     </div>
   );
 }

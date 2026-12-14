@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { api, useLive, rememberList, go, fmtDay, reminderReason, todayIST, type Contact } from "./api";
-import { ContactTable, StatusBadge } from "./Contacts";
+import { Count, Icon, Waiting } from "./Art";
+import { say } from "./ask";
+import { api, useKept, useLive, rememberList, go, fmtDay, reminderReason, todayIST, type Contact } from "./api";
+import { roleAt, StatusBadge } from "./Contacts";
 
 type TodayData = { due: Contact[]; your_move: Contact[]; new: Contact[] };
 
@@ -16,84 +18,106 @@ function waiting(iso: string) {
   return { days, text: days < 1 ? "since today" : days === 1 ? "waiting 1 day" : `waiting ${days} days` };
 }
 
-function Section({ title, count, hint, children }: { title: string; count: number; hint: string; children: React.ReactNode }) {
+function Section({ title, count, hint, tone, children }: { title: string; count: number; hint: string; tone: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-2">
-      <div>
-        <h2 className="text-lg font-bold">{title} <span className="ml-1 font-semibold text-pink-600">{count}</span></h2>
-        <p className="text-sm text-zinc-500">{hint}</p>
+    <section>
+      <div className="mb-3 flex items-start gap-4">
+        <span className={`min-w-[1.2ch] font-display text-5xl leading-none tabular-nums ${count ? tone : "text-slate-300"}`}><Count value={count} /></span>
+        <div>
+          <h2 className="text-lg leading-tight font-semibold">{title}</h2>
+          <p className="mt-0.5 text-sm text-slate-500">{hint}</p>
+        </div>
       </div>
       {children}
     </section>
   );
 }
 
+const LIST = "divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-paper shadow-sm";
+
 export function Today() {
-  const [data, setData] = useState<TodayData | null>(null);
-  const load = () => api<TodayData>("/today").then(setData);
+  const [data, setData] = useKept<TodayData>("today");
+  const [all, setAll] = useState(false); // every New contact, not just the first ones
+  const load = () => api<TodayData>("/today").then(setData, () => {});
   useLive(load, []);
-  if (!data) return null;
+  if (!data) return <Waiting rows={5} />;
   const today = todayIST();
   // Everything on this page in order, so a contact opened from here gets Back to Today and Next.
   const from = { label: "Today", back: "#/today", ids: [...data.due, ...data.your_move, ...data.new].map(c => c.id) };
   const open = (id: number) => (e: React.MouseEvent) => { e.preventDefault(); rememberList(from); go(`/contacts/${id}`); };
+  const fresh = all ? data.new : data.new.slice(0, 12);
 
   return (
-    <div className="space-y-8">
-      <Section title="Follow-ups due" count={data.due.length} hint="No reply yet, or a date you set has come.">
-        {!data.due.length && <p className="empty">Nothing due today.</p>}
-        {data.due.map(c => (
-          <div key={c.id} className="card flex flex-wrap items-center gap-3 text-sm">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <a className="font-semibold text-violet-950 hover:text-violet-700 hover:underline" href={`#/contacts/${c.id}`} onClick={open(c.id)}>{c.name}</a>
-                <span className="text-zinc-500">{[c.designation, c.company.name].filter(Boolean).join(" @ ")}</span>
-                <StatusBadge c={c} />
-              </div>
-              <p className="mt-1 text-zinc-700">{reminderReason(c)}</p>
-              {c.next_reminder_on && c.next_reminder_on < today &&
-                <p className="text-xs text-red-700">Overdue since {fmtDay(c.next_reminder_on)}</p>}
+    <div className="grid items-start gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="space-y-10">
+        <Section title="Follow-ups due" count={data.due.length} tone="text-amber-700" hint="No reply yet, or a date you set has come">
+          {data.due.length ? (
+            <div className={LIST}>
+              {data.due.map(c => {
+                const late = c.next_reminder_on && c.next_reminder_on < today;
+                return (
+                  <div key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 transition-colors duration-150 hover:bg-accent-50 sm:px-5">
+                    <a href={`#/contacts/${c.id}`} onClick={open(c.id)} className="min-w-56 flex-1">
+                      <span className="flex flex-wrap items-baseline gap-x-3"><span className="font-medium text-slate-900">{c.name}</span><StatusBadge c={c} /></span>
+                      <span className="block truncate text-sm text-slate-500">{roleAt(c)}</span>
+                      <span className="mt-1 block text-sm">{reminderReason(c)}</span>
+                      {late && <span className="mt-0.5 block text-sm font-medium text-rose-700">Overdue since {fmtDay(c.next_reminder_on!)}</span>}
+                    </a>
+                    <div className="flex gap-2">
+                      {c.profile_url && <a className="btn-light" href={c.profile_url} target="_blank" rel="noreferrer">Profile<Icon name="out" className="size-4" /></a>}
+                      {c.status === "Messaged" && !c.follow_up_on &&
+                        <button className="btn" onClick={() => api(`/contacts/${c.id}/nudge`, "POST").then(load, e => say(e.message))}>Nudged</button>}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            {c.profile_url && <a className="btn-light" href={c.profile_url} target="_blank" rel="noreferrer">Profile ↗</a>}
-            {c.status === "Messaged" && !c.follow_up_on &&
-              <button className="btn" onClick={() => api(`/contacts/${c.id}/nudge`, "POST").then(load)}>Nudged</button>}
-          </div>
-        ))}
-      </Section>
+          ) : <p className="empty">Nothing due today</p>}
+        </Section>
 
-      <Section title="Your move" count={data.your_move.length}
-        hint="They accepted, replied, or moved to email/phone, and the next step is yours. Longest waiting first.">
-        {data.your_move.length ? (
-          <div className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
-            {data.your_move.map(c => {
-              const w = waiting(c.status_changed_at);
-              return (
-                <div key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 hover:bg-violet-50/60 sm:p-4">
-                  <a href={`#/contacts/${c.id}`} onClick={open(c.id)} className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-violet-950">{c.name}</span>
-                      <StatusBadge c={c} />
-                    </div>
-                    <div className="truncate text-sm text-zinc-500">{[c.designation, c.company.name].filter(Boolean).join(" @ ")}</div>
-                    <div className="mt-0.5 text-sm text-zinc-700">
-                      {NEXT_STEP[c.status]}
-                      {c.status === "Moved offline" && c.offline_note && <span className="text-zinc-500"> Note: {c.offline_note}</span>}
-                    </div>
-                  </a>
-                  <span className={`shrink-0 text-xs font-medium ${w.days >= 7 ? "text-amber-700" : "text-zinc-500"}`}>{w.text}</span>
-                  {/* The usual next step, without opening the contact. */}
-                  {c.status === "Connected" &&
-                    <button className="btn-light shrink-0 py-1.5" onClick={() => api(`/contacts/${c.id}/status`, "POST", { status: "Messaged" }).then(load)}>
-                      Messaged</button>}
-                </div>
-              );
-            })}
-          </div>
-        ) : <p className="empty">Nobody is waiting on you.</p>}
-      </Section>
+        <Section title="Your move" count={data.your_move.length} tone="text-pink-600 dark:text-pink-400"
+          hint="They accepted, replied, or moved to email or phone. Longest waiting first">
+          {data.your_move.length ? (
+            <div className={LIST}>
+              {data.your_move.map(c => {
+                const w = waiting(c.status_changed_at);
+                return (
+                  <div key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 transition-colors duration-150 hover:bg-accent-50 sm:px-5">
+                    <a href={`#/contacts/${c.id}`} onClick={open(c.id)} className="min-w-56 flex-1">
+                      <span className="flex flex-wrap items-baseline gap-x-3"><span className="font-medium text-slate-900">{c.name}</span><StatusBadge c={c} /></span>
+                      <span className="block truncate text-sm text-slate-500">{roleAt(c)}</span>
+                      <span className="mt-1 block text-sm">
+                        {NEXT_STEP[c.status]}
+                        {c.status === "Moved offline" && c.offline_note && <span className="text-slate-500"> Note: {c.offline_note}</span>}
+                      </span>
+                    </a>
+                    <span className={`shrink-0 text-sm tabular-nums ${w.days >= 7 ? "font-medium text-amber-700" : "text-slate-400"}`}>{w.text}</span>
+                    {/* The usual next step, without opening the contact. */}
+                    {c.status === "Connected" &&
+                      <button className="btn-light shrink-0" onClick={() => api(`/contacts/${c.id}/status`, "POST", { status: "Messaged" }).then(load, e => say(e.message))}>
+                        Messaged</button>}
+                  </div>
+                );
+              })}
+            </div>
+          ) : <p className="empty">Nobody is waiting on you</p>}
+        </Section>
+      </div>
 
-      <Section title="New contacts to process" count={data.new.length} hint="Find them on LinkedIn and send a request.">
-        <ContactTable rows={data.new} from={from} />
+      <Section title="New contacts to process" count={data.new.length} tone="text-accent-700" hint="Find them on LinkedIn and send a request">
+        {data.new.length ? (
+          <div className={LIST}>
+            {fresh.map(c => (
+              <a key={c.id} href={`#/contacts/${c.id}`} onClick={open(c.id)} className="block px-4 py-3 text-sm transition-colors duration-150 hover:bg-accent-50">
+                <span className="flex items-baseline justify-between gap-3"><span className="font-medium text-slate-900">{c.name}</span>
+                  {(c.duplicate_of || c.suggested_company) && <span className="rounded bg-amber-50 px-1.5 text-xs font-medium text-amber-800">Check</span>}</span>
+                <span className="block truncate text-slate-500">{roleAt(c)}</span>
+              </a>
+            ))}
+            {data.new.length > fresh.length &&
+              <button className="w-full cursor-pointer px-4 py-3 text-left text-sm font-medium text-accent-700 hover:bg-accent-50" onClick={() => setAll(true)}>Show all {data.new.length}</button>}
+          </div>
+        ) : <p className="empty">No new contacts</p>}
       </Section>
     </div>
   );

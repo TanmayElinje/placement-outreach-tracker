@@ -1,36 +1,297 @@
-@import "@fontsource-variable/manrope";
+/* The order the styles win in, named before anything loads: the pop-ups (Overlay.tsx) bring Astryx's, under ours. */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+@import "@astryxdesign/theme-neutral/fonts.css";
+@import "@fontsource-variable/besley";
 @import "tailwindcss";
 
-/* Palette: violet is the brand (buttons, links, sidebar gradient); pink is the accent (counts, active menu item,
-   "Replied"); zinc neutrals; text is deep plum for headings, zinc for body; amber = needs attention; red = errors. No blue/teal. */
-@theme {
-  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+/* A laptop with its browser bars on: what matters has to fit. */
+@custom-variant short (@media (max-height: 760px));
+
+/*
+ * Colour by meaning, everywhere:
+ *   accent (aubergine)  the app itself, anything you can act on, and outreach under way
+ *   pink                they replied: the officer's move
+ *   amber               waiting, or talking offline
+ *   emerald             a result: a drive or a hire
+ *   rose                a problem, or taking something away
+ *   slate               everything neutral
+ * No teal and no blue (the owner's choice).
+ */
+@theme static {
+  --color-accent-50: #faf6fd;
+  --color-accent-100: #f1e6f9;
+  --color-accent-200: #e3cff2;
+  --color-accent-300: #cba6e3;
+  --color-accent-400: #ae78d1;
+  --color-accent-500: #9152bd;
+  --color-accent-600: #7a3aa6;
+  --color-accent-700: #642b8c;
+  --color-accent-800: #4f2170;
+  --color-accent-900: #3b1955;
+  --color-accent-950: #28103b;
+  --color-pink-50: #fef2f6;
+  --color-pink-100: #fcdfe9;
+  --color-pink-300: #f59ebd;
+  --color-pink-400: #ec6c9b;
+  --color-pink-500: #de4480;
+  --color-pink-600: #c62b67;
+  --color-pink-700: #a82156;
+  --color-amber-50: #fff8e8;
+  --color-amber-100: #fdeec6;
+  --color-amber-200: #f9dc93;
+  --color-amber-300: #f6cb66;
+  --color-amber-400: #f2b632;
+  --color-amber-500: #dc9c1c;
+  --color-amber-700: #7b5005;
+  --color-amber-800: #714a08;
+  --color-emerald-50: #f1f8ec;
+  --color-emerald-100: #dcefcf;
+  --color-emerald-300: #9bd07e;
+  --color-emerald-400: #74b855;
+  --color-emerald-500: #589d3b;
+  --color-emerald-600: #3f7f2a;
+  --color-emerald-700: #336822;
+  --color-rose-50: #fdf2ef;
+  --color-rose-100: #fbe0d9;
+  --color-rose-300: #f2a08c;
+  --color-rose-400: #ef7d63;
+  --color-rose-500: #e4603f;
+  --color-rose-600: #c24a32;
+  --color-rose-700: #a53a25;
+  --color-rose-800: #86301f;
+
+  /* Plain greys. 400 is the lightest used for words, and reads on the washes behind the pages. */
+  --color-slate-50: #f8f7f8;
+  --color-slate-100: #efedf0;
+  --color-slate-200: #e3e0e5;
+  --color-slate-300: #cbc7ce;
+  --color-slate-400: #645f69;
+  --color-slate-500: #59545e;
+  --color-slate-600: #4b4750;
+  --color-slate-700: #39363d;
+  --color-slate-800: #27242a;
+  --color-slate-900: #19171b;
+  --color-paper: #ffffff;
+
+  /* The same colours apart for words and for soft fills: in the dark, words get lighter and fills darker. */
+  --text-color-accent-700: var(--color-accent-700);
+  --text-color-accent-800: var(--color-accent-800);
+  --text-color-pink-700: var(--color-pink-700);
+  --text-color-amber-700: var(--color-amber-700);
+  --text-color-amber-800: var(--color-amber-800);
+  --text-color-emerald-700: var(--color-emerald-700);
+  --text-color-rose-700: var(--color-rose-700);
+  --background-color-accent-50: var(--color-accent-50);
+  --background-color-accent-100: var(--color-accent-100);
+  --background-color-pink-50: var(--color-pink-50);
+  --background-color-amber-50: var(--color-amber-50);
+  --background-color-emerald-50: var(--color-emerald-50);
+  --background-color-rose-50: var(--color-rose-50);
+
+  --font-sans: Figtree, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Besley Variable", Georgia, serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-sm: 0 1px 2px rgb(40 16 59 / 0.05);
+  --shadow-lift: 0 1px 2px rgb(30 15 42 / 0.06), 0 12px 32px -10px rgb(30 15 42 / 0.2);
+  --glass: rgb(255 255 255 / 0.66);
+  --glass-edge: rgb(255 255 255 / 0.8);
+
+  /* 8px for controls, 12px for panels. */
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.75rem;
+}
+
+/* The dark. Only values change. On screen only: paper is white whatever the screen was. */
+@media not print {
+  .dark {
+    color-scheme: dark;
+    --color-paper: #1f1c22;
+    --color-slate-50: #151317;
+    --color-slate-100: #2a272e;
+    --color-slate-200: #36323b;
+    --color-slate-300: #4d4853;
+    --color-slate-400: #a9a3af;
+    --color-slate-500: #b2adb8;
+    --color-slate-600: #bdb8c2;
+    --color-slate-700: #d2ced6;
+    --color-slate-800: #e4e1e7;
+    --color-slate-900: #f5f3f6;
+    --text-color-accent-700: #d0a9ea;
+    --text-color-accent-800: #dcbff0;
+    --text-color-pink-700: #f7a6c3;
+    --text-color-amber-700: #f0bf58;
+    --text-color-amber-800: #f3cc7a;
+    --text-color-emerald-700: #a3d588;
+    --text-color-rose-700: #f19c89;
+    --background-color-accent-50: #2b2034;
+    --background-color-accent-100: #3c2b4a;
+    --background-color-pink-50: #38202b;
+    --background-color-amber-50: #2e2618;
+    --background-color-emerald-50: #222d1c;
+    --background-color-rose-50: #35211c;
+    --shadow-lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -8px rgb(0 0 0 / 0.55);
+    --glass: rgb(34 30 38 / 0.66);
+    --glass-edge: rgb(255 255 255 / 0.1);
+  }
 }
 
 @layer base {
-  body { @apply bg-zinc-100 text-zinc-700 antialiased; }
-  h1, h2, h3 { @apply text-violet-950; }
-  input[type="checkbox"] { @apply accent-violet-700; }
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  html.dark { color-scheme: dark; }
+  body { @apply bg-slate-50 font-sans text-slate-700 antialiased; }
+  h1, h2, h3 { @apply text-slate-900; }
+  h1 { @apply font-display font-medium tracking-tight; }
+  input[type="checkbox"] { @apply size-4 accent-accent-700; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent-600; }
 }
 
-@layer components {
-  .input {
-    @apply w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900
-      placeholder:text-zinc-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-600/20;
-  }
-  .btn {
-    @apply inline-flex items-center justify-center rounded-lg bg-violet-700 px-3.5 py-2 text-sm font-semibold text-white
-      shadow-sm transition-colors hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .btn-light {
-    @apply inline-flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm
-      font-medium text-zinc-700 transition-colors hover:border-violet-600 hover:text-violet-800
-      disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .card { @apply rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5; }
-  .link { @apply font-medium text-violet-700 underline decoration-violet-700/30 underline-offset-2 hover:decoration-violet-700; }
+/* The recurring pieces, named once so every screen draws them the same way. */
+@utility btn {
+  @apply inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent-700 px-4 py-2 text-sm font-medium whitespace-nowrap text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(40_16_59/0.25)] transition-[color,background-color,border-color,scale] duration-150 ease-out hover:bg-accent-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
+}
+@utility btn-light {
+  @apply inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-paper px-4 py-2 text-sm font-medium whitespace-nowrap text-slate-700 transition-[color,background-color,border-color,scale] duration-150 ease-out hover:border-accent-400 hover:text-accent-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55;
+}
+/* A quiet action among words. */
+@utility btn-text {
+  @apply inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-accent-700 transition-colors duration-150 hover:bg-accent-50 disabled:opacity-55;
+}
+@utility input {
+  @apply min-h-9 w-full rounded-lg border border-slate-300 bg-paper px-3 py-2 text-sm text-slate-900 transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/25 focus:outline-none;
+}
+@utility card {
+  @apply rounded-2xl border border-slate-200 bg-paper p-5 shadow-sm;
+}
+@utility link {
+  @apply font-medium text-accent-700 underline decoration-accent-400/50 underline-offset-2 hover:decoration-accent-700;
+}
+@utility empty {
+  @apply rounded-2xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500;
+}
+/* A label over a field. */
+@utility label {
+  @apply block text-sm font-medium text-slate-600;
+}
+/* Glass: for what floats over the page. Lists and forms are read for minutes, and stay solid. */
+@utility glass {
+  border: 1px solid var(--glass-edge);
+  background: var(--glass);
+  box-shadow: var(--shadow-lift);
+  backdrop-filter: blur(18px) saturate(1.4);
 }
 
-@layer components {
-  .empty { @apply rounded-xl border border-dashed border-zinc-300 bg-white/60 px-4 py-6 text-center text-sm text-zinc-500; }
+/* On a phone: an iPhone zooms into any box with smaller text, and a finger needs a bigger button than a mouse. */
+@media (pointer: coarse) {
+  .input { font-size: 1rem; }
+  .btn, .btn-light { min-height: 2.75rem; }
+  .btn-text { min-height: 2.5rem; }
+}
+
+/* What every page lies on: washes of the app's colours, drifting. No lines in it, so there is nothing to read.
+   Moved whole, which costs the graphics chip next to nothing. */
+.backdrop { position: fixed; inset: 0; z-index: -10; overflow: hidden; pointer-events: none; --wash: 15%; }
+.dark .backdrop { --wash: 17%; }
+.wash {
+  position: absolute; width: 78vmax; height: 78vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) var(--wash), transparent), transparent);
+  will-change: transform; animation: drift 38s ease-in-out infinite alternate;
+}
+.wash:nth-child(1) { --ink: var(--color-accent-500); top: -36vmax; left: -20vmax; }
+.wash:nth-child(2) { --ink: var(--color-amber-400); top: -46vmax; right: -26vmax; animation-duration: 47s; animation-direction: alternate-reverse; }
+.wash:nth-child(3) { --ink: var(--color-pink-400); right: -32vmax; bottom: -44vmax; animation-duration: 43s; }
+@keyframes drift {
+  from { transform: translate(-5%, -4%) scale(0.94); }
+  to { transform: translate(9%, 8%) scale(1.1); }
+}
+
+/* Postage: a paper edge with its perforations. The paper stays paper in the dark. */
+.postage {
+  --r: 4px;
+  padding: 7px;
+  background: #f6ecd9;
+  mask:
+    radial-gradient(50% 50%, #0000 66%, #000 67%) round var(--r) var(--r) / calc(2 * var(--r)) calc(2 * var(--r)),
+    linear-gradient(#000 0 0) center / calc(100% - 3 * var(--r)) calc(100% - 3 * var(--r)) no-repeat;
+}
+
+/* The login letter coming up out of its envelope (App.tsx). */
+.envelope-pocket { clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%); }
+.envelope-flap { clip-path: polygon(0 100%, 50% 0, 100% 100%); }
+@keyframes letter { from { transform: translateY(5rem); } }
+.letter { animation: letter 900ms var(--ease-out) 120ms backwards; }
+
+/* The tooltip (Tooltip.tsx): dark on the light page, light on the dark one, never in the way of the mouse. */
+.tooltip {
+  position: fixed; inset: auto; margin: 0; width: max-content; max-width: 18rem; padding: 0.375rem 0.625rem;
+  border: 0; border-radius: 0.5rem; pointer-events: none;
+  background: color-mix(in srgb, var(--color-slate-900) 88%, transparent); backdrop-filter: blur(10px);
+  color: var(--color-paper); font-size: 0.8125rem; line-height: 1.4; text-wrap: pretty; box-shadow: var(--shadow-lift);
+}
+.tooltip:popover-open { animation: tip 140ms var(--ease-out) backwards; }
+@keyframes tip { from { opacity: 0; transform: scale(0.96); } }
+dialog::backdrop { backdrop-filter: blur(7px); }
+
+/*
+ * Motion. One curve, short, and always saying something: this has arrived, this much is done.
+ * Only transforms, opacity and line drawing move, so a cheap phone keeps up.
+ */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.rise { animation: rise 420ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes grow-x { from { transform: scaleX(0); } }
+.grow-x { transform-origin: left; animation: grow-x 800ms var(--ease-out) 80ms backwards; }
+@keyframes grow-y { from { transform: scaleY(0); } }
+.grow-y { transform-origin: bottom; animation: grow-y 700ms var(--ease-out) calc(80ms + var(--i, 0) * 12ms) backwards; }
+@keyframes unroll { from { clip-path: inset(0 100% 0 0); } }
+.unroll { animation: unroll 1100ms var(--ease-out) 80ms backwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+.toast-in { animation: toast-in 200ms var(--ease-out); }
+/* The postmark coming down on good news, held, then gone. */
+@keyframes stamp {
+  0% { opacity: 0; transform: scale(1.8) rotate(8deg); }
+  55% { opacity: 1; transform: scale(0.95) rotate(-13deg); }
+  100% { transform: scale(1) rotate(-12deg); }
+}
+@keyframes leave { to { opacity: 0; } }
+.stamp { transform: rotate(-12deg); animation: stamp 440ms cubic-bezier(0.3, 0, 0.2, 1) backwards; }
+.leave { animation: leave 240ms ease-in 900ms both; }
+.skeleton { position: relative; overflow: hidden; background: var(--color-slate-100); }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; animation: sheen 1.3s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-paper) 75%, transparent), transparent);
+}
+@keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+/* A screenshot being read: live, so it may move. */
+@keyframes reading { 50% { opacity: 0.35; } }
+.reading { animation: reading 1.6s ease-in-out infinite; }
+
+/* From one page to the next, and light to dark (smooth.ts): the new whole over the old, each moved by the script.
+   When only the page changes, the menus are pieces of their own, staying on top and still. */
+[data-moving="page"] .menu { view-transition-name: menu; }
+[data-moving="page"] .tabs { view-transition-name: tabs; }
+[data-moving="page"] .topbar { view-transition-name: topbar; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
+[data-moving="page"]::view-transition { background: #000; }
+::view-transition-old(menu), ::view-transition-old(tabs), ::view-transition-old(topbar) { display: none; }
+.sheet-edge {
+  position: fixed; z-index: 60; pointer-events: none; --to: to bottom;
+  background: linear-gradient(var(--to), var(--color-accent-700), var(--color-accent-500) 4px,
+    color-mix(in srgb, var(--color-accent-400) 30%, transparent) 5px, transparent);
+}
+.sheet-edge-bottom, .sheet-edge-top { inset-inline: 0; height: 7rem; }
+.sheet-edge-left, .sheet-edge-right { inset-block: 0; width: 7rem; }
+.sheet-edge-bottom { top: 0; }
+.sheet-edge-top { bottom: 0; --to: to top; }
+.sheet-edge-right { left: 0; --to: to right; }
+.sheet-edge-left { right: 0; --to: to left; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important; animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important; transition-duration: 1ms !important;
+  }
+}
+@media print {
+  body { background: #fff; }
+  * { animation: none !important; }
 }

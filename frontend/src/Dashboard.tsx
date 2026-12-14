@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, useLive } from "./api";
+import { Waiting } from "./Art";
+import { api, useKept, useLive } from "./api";
 import { ChartSet, type Timeline } from "./Charts";
 
 const lastDay = (month: string) => {
@@ -12,27 +13,12 @@ export type Numbers = {
   closed_by_outcome: Record<string, number>; by_status: Record<string, number>;
 };
 
-// Tiles get the same colour as their bars, as a stripe on the left.
-const STRIPE: Record<string, string> = { "Contacted": "border-l-violet-600", "Replied": "border-l-pink-600",
-  "Moved offline": "border-l-amber-500", "Pending requests": "border-l-violet-400" };
-
-export function Tile({ label, value, hint }: { label: string; value: number; hint?: string }) {
-  return (
-    <div className={`card border-l-4 ${STRIPE[label] ?? "border-l-zinc-300"}`} style={{ printColorAdjust: "exact" }}>
-      <div className="text-sm text-zinc-600">{label}</div>
-      <div className="text-3xl font-bold text-violet-900">{value}</div>
-      {hint && <div className="text-xs text-zinc-500">{hint}</div>}
-    </div>
-  );
-}
-
 export function Dashboard() {
   // Opens on this month (IST), so the figures start afresh each month. "" = all time.
   const thisMonth = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
-  const [n, setN] = useState<(Numbers & { timeline: Timeline }) | null>(null);
+  const [n, setN] = useKept<Numbers & { timeline: Timeline }>(`dashboard/${month}`);
   useLive(() => api<Numbers & { timeline: Timeline }>(`/dashboard${month ? `?month=${month}` : ""}`).then(setN, () => {}), [month]);
-  if (!n) return null;
   const period = month
     ? new Date(month + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" })
     : "all time";
@@ -40,23 +26,25 @@ export function Dashboard() {
   const asOf = month && month !== thisMonth ? `end of ${period}` : "right now";
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="ml-auto flex items-center gap-2 text-sm">Month
-          <input type="month" className="input w-auto" value={month} onChange={e => setMonth(e.target.value)} />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="label">Month
+          <input type="month" className="input mt-1.5" value={month} onChange={e => setMonth(e.target.value)} />
         </label>
         {month !== thisMonth && <button className="btn-light" onClick={() => setMonth(thisMonth)}>This month</button>}
         {month && <button className="btn-light" onClick={() => setMonth("")}>All time</button>}
+        {n && <Pending n={n} asOf={asOf} />}
       </div>
-      <p className="text-sm text-zinc-600">Showing {period}. Counts are people, each counted once.</p>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="Contacted" value={n.contacted} hint="Request sent or messaged" />
-        <Tile label="Replied" value={n.replied} />
-        <Tile label="Moved offline" value={n.moved_offline} />
-        <Tile label="Pending requests" value={n.pending_requests} hint={asOf[0].toUpperCase() + asOf.slice(1)} />
-      </div>
-      <ChartSet n={n} timeline={n.timeline} period={period} inTitles asOf={asOf}
-        start={month ? month + "-01" : undefined} end={month ? lastDay(month) : undefined} />
+      {n ? <ChartSet n={n} timeline={n.timeline} period={period} inTitles asOf={asOf}
+        start={month ? month + "-01" : undefined} end={month ? lastDay(month) : undefined} /> : <Waiting />}
     </div>
   );
 }
+
+/** The one figure that isn't in a chart, and how to read the rest. */
+export const Pending = ({ n, asOf }: { n: Numbers; asOf: string }) => (
+  <p className="w-full text-sm text-slate-500 sm:ml-auto sm:w-auto sm:text-right">
+    <span className="block text-slate-700"><span className="font-semibold text-slate-900 tabular-nums">{n.pending_requests}</span> {n.pending_requests === 1 ? "request" : "requests"} pending {asOf}</span>
+    Counts are people, each counted once
+  </p>
+);

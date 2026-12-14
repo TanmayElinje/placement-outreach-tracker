@@ -1,16 +1,19 @@
 import { useState } from "react";
-import { ago, api, go, useLive } from "./api";
+import { ago, api, go, useKept, useLive } from "./api";
+import { Icon } from "./Art";
 
 type Notice = { id: number; text: string; link: string; created_at: string; read: boolean };
 const PAGE = 5;  // notices shown at a time; the buttons page through older and newer ones
 
 // The officer's notices (backend services/notifications.py): the 9:30 AM Today list and screenshots the HoD
-// sent. The same ones reach the Android app and, if set up, email. `side`: the panel opens to the right.
-export function Bell({ side = false }: { side?: boolean }) {
-  const [notes, setNotes] = useState<Notice[]>([]);
+// sent. The same ones reach the Android app and, if set up, email.
+// `row` and `reveal`: how a line of the side menu looks, where it is one; on its own it is the phone's button.
+export function Bell({ row, reveal }: { row?: string; reveal?: string }) {
+  const [kept, setNotes] = useKept<Notice[]>("notices");
+  const notes = kept ?? [];
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState(0);  // position of the first notice shown
-  useLive(() => api<Notice[]>("/notifications").then(setNotes), []);
+  useLive(() => api<Notice[]>("/notifications").then(setNotes, () => {}), []);
   const unread = notes.filter(n => !n.read).length;
 
   const toggle = () => {
@@ -20,40 +23,41 @@ export function Bell({ side = false }: { side?: boolean }) {
     else if (open) setNotes(notes.map(n => ({ ...n, read: true })));
   };
   const follow = (n: Notice) => { toggle(); if (n.link) go(n.link); };
+  const pager = "btn-text min-h-8 px-2 disabled:invisible";
 
   return (
-    <div className="relative">
-      <button onClick={toggle} aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
-        className="relative grid h-9 w-9 place-items-center rounded-lg border border-white/25 text-violet-100 hover:bg-white/10">
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        </svg>
-        {unread > 0 && <span className="absolute -right-1.5 -top-1.5 rounded-full bg-pink-500 px-1.5 text-xs font-semibold text-white">{unread}</span>}
+    <>
+      <button onClick={toggle} aria-expanded={open} aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
+        className={row ?? "relative grid size-10 cursor-pointer place-items-center rounded-lg hover:bg-white/10"}>
+        <Icon name="bell" className={row ? undefined : "size-5.5"} />
+        {row && <span className={`flex-1 ${reveal}`}>Notifications</span>}
+        {unread > 0 && <span className={`absolute rounded-full bg-pink-600 px-1.5 text-xs leading-4.5 font-semibold text-white tabular-nums ${row ? "top-1 left-6" : "top-0.5 right-0"}`}>{unread}</span>}
       </button>
       {open && <>
         <div className="fixed inset-0 z-40" onClick={toggle} />
-        <div className={`absolute z-50 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-zinc-200 bg-white text-zinc-800 shadow-xl ${side
-          ? "bottom-0 left-full ml-3" : "right-0 top-full mt-2"}`}>
+        <div role="dialog" aria-label="Notifications" onKeyDown={e => e.key === "Escape" && toggle()}
+          className={`rise fixed z-50 max-h-[80vh] overflow-y-auto rounded-2xl border border-slate-200 bg-paper text-slate-700 shadow-lift ${row
+            ? "bottom-4 left-63 w-96" : "inset-x-3 top-16"}`}>
+          <h2 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">Notifications</h2>
           {notes.length === 0
-            ? <p className="p-4 text-sm text-zinc-500">Nothing yet. The 9:30 AM list and screenshots from the HoD show up here.</p>
+            ? <p className="p-4 text-sm text-slate-500">Nothing yet. The 9:30 AM list and screenshots from the HoD show up here.</p>
             : notes.slice(start, start + PAGE).map(n => (
               <button key={n.id} onClick={() => follow(n)}
-                className={`block w-full border-b border-zinc-100 p-3 text-left text-sm last:border-0 hover:bg-violet-50 ${n.read ? "text-zinc-600" : "bg-violet-50/50"}`}>
-                <span className={`block whitespace-pre-line ${n.read ? "" : "font-semibold text-zinc-900"}`}>{n.text}</span>
-                <span className="mt-1 block text-xs text-zinc-400">{ago(n.created_at)}</span>
+                className="relative block w-full cursor-pointer border-b border-slate-200 py-3 pr-4 pl-8 text-left text-sm transition-colors last:border-0 hover:bg-accent-50">
+                {!n.read && <span className="absolute top-5 left-4 size-2 rounded-full bg-pink-600" />}
+                <span className={`block whitespace-pre-line ${n.read ? "text-slate-600" : "font-medium text-slate-900"}`}>{n.text}</span>
+                <span className="mt-1 block text-xs text-slate-400">{ago(n.created_at)}</span>
               </button>
             ))}
           {notes.length > PAGE && (
-            <div className="flex items-center justify-between gap-2 border-t border-zinc-100 p-2 text-sm">
-              <button disabled={start === 0} onClick={() => setStart(start - PAGE)}
-                className="rounded-lg px-2 py-1 font-semibold text-violet-700 hover:bg-violet-50 disabled:invisible">Show previous 5</button>
-              <span className="text-xs text-zinc-400">{start + 1}–{Math.min(start + PAGE, notes.length)} of {notes.length}</span>
-              <button disabled={start + PAGE >= notes.length} onClick={() => setStart(start + PAGE)}
-                className="rounded-lg px-2 py-1 font-semibold text-violet-700 hover:bg-violet-50 disabled:invisible">Show 5 more</button>
+            <div className="flex items-center justify-between gap-2 border-t border-slate-200 p-2">
+              <button disabled={start === 0} onClick={() => setStart(start - PAGE)} className={pager}>Show previous 5</button>
+              <span className="text-xs text-slate-400 tabular-nums">{start + 1}–{Math.min(start + PAGE, notes.length)} of {notes.length}</span>
+              <button disabled={start + PAGE >= notes.length} onClick={() => setStart(start + PAGE)} className={pager}>Show 5 more</button>
             </div>
           )}
         </div>
       </>}
-    </div>
+    </>
   );
 }

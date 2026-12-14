@@ -64,14 +64,24 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
   }
   serverTrouble(res.status >= 500);
   const data = await res.json().catch(() => null);
-  // App shows a short "Saved" note after any change (not for logins or plain reads).
-  if (res.ok && method !== "GET" && !path.startsWith("/auth")) dispatchEvent(new Event("saved"));
+  // App shows a short "Saved" note after any change (not for logins, plain reads or marking notices read).
+  if (res.ok && method !== "GET" && !/^\/(auth|notifications)/.test(path)) dispatchEvent(new Event("saved"));
   if (!res.ok) {
     if (res.status === 401 && path !== "/auth/login") onUnauthorized();
     const detail = data?.detail;
     throw new ApiError(typeof detail === "string" ? detail : "Something went wrong", res.status, data);
   }
   return data as T;
+}
+
+/** What each page last showed, so coming back shows it at once while it asks again, rather than emptying and filling.
+ *  In memory only, and forgotten when the account changes (forgetKept). */
+const kept = new Map<string, unknown>();
+export const forgetKept = () => kept.clear();
+export function useKept<T>(key: string): [T | null, (v: T) => void] {
+  const [, redraw] = useState(0);
+  // An answer that arrives late for an old key (another month, say) is put away under it, never shown under the new.
+  return [(kept.get(key) as T) ?? null, v => { kept.set(key, v); redraw(n => n + 1); }];
 }
 
 /** useState that survives leaving the page and coming back in this tab (e.g. Contacts filters). */
