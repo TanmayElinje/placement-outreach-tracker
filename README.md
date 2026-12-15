@@ -114,6 +114,10 @@ To bring your existing data instead of starting empty: run `./backup.sh` on the 
 
 Updating later: `git pull && docker compose up -d --build` on the server.
 
+## iPhone: Add to Home Screen
+
+There's no iPhone app (building one needs a Mac, and a free Apple account makes it stop working every 7 days). The website does the same job: on the iPhone, open the tracker's address in **Safari**, tap **Share**, then **Add to Home Screen**. It gets the app's icon and opens full screen, without Safari's bars. Uploading screenshots, CSV downloads, printing and dark mode all work; updates arrive by themselves. What it can't do, unlike the Android app: take screenshots shared from Photos, or show phone notifications (an iPhone allows those only for HTTPS sites). Like the Android app, it reaches Shavak only on the office Wi-Fi.
+
 ## Reach Shavak from outside through a Cloudflare Tunnel
 
 If Shavak already runs `cloudflared` for other projects, add the tracker to that tunnel instead of setting up a cloud server: nothing moves, and the screenshot reader stays next to the data. Point the whole site at the tunnel (Shavak serves both the website and the API on one port); don't put the website on Cloudflare Pages separately, or the login cookie becomes cross-site.

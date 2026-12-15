@@ -169,7 +169,7 @@ export default function App() {
     <div className="min-h-screen md:flex">
       <Rail groups={groups} current={current} todayCount={todayCount} user={user} roleLabel={roleLabel} logout={logout} />
       <PhoneBars links={links} current={current} todayCount={todayCount} user={user} roleLabel={roleLabel} logout={logout} />
-      <main className="min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-6 md:px-10 md:py-10 print:p-0">
+      <main className="min-w-0 flex-1 px-[max(1rem,env(safe-area-inset-left))] pt-6 pb-28 sm:px-6 md:px-10 md:py-10 print:p-0">
         <div className="mx-auto max-w-6xl">
           {header && (
             <div className="mb-6 md:mb-8 print:hidden">
@@ -253,7 +253,7 @@ function PhoneBars({ links, current, todayCount, user, roleLabel, logout }: Menu
   const row = "flex h-12 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-slate-700 active:bg-slate-100";
   return (
     <>
-      <header className="topbar flex items-center justify-between bg-accent-950 px-4 py-2.5 text-white md:hidden print:hidden">
+      <header className="topbar flex items-center justify-between bg-accent-950 px-[max(1rem,env(safe-area-inset-left))] py-2.5 text-white md:hidden print:hidden">
         <a href="#/" className="flex items-center gap-3"><Mark className="size-7" /><span className="font-display text-base font-medium">Outreach Tracker</span></a>
         {user.role === "officer" && <Bell />}
       </header>
