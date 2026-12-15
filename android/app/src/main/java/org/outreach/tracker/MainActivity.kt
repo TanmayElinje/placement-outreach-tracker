@@ -20,6 +20,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,11 +28,15 @@ import org.json.JSONObject
 // The tracker's own website in a WebView: every screen is the website's, so a website update needs no new APK.
 // The app adds only what a WebView can't do by itself: pick screenshots, take screenshots shared from the gallery,
 // save CSVs, print, the back button, and the officer's notifications (NoticeJob).
+// Two addresses: Shavak's, used whenever the phone can reach it (the office Wi-Fi), and the Cloudflare one for
+// everywhere else (README "Use the tracker from outside the office"). Each is its own website, with its own login.
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var picked: ValueCallback<Array<Uri>>? = null
     private val shared = mutableListOf<JSONObject>()  // shared screenshots, until the Upload page takes them
     private val prefs by lazy { getSharedPreferences("app", MODE_PRIVATE) }
+    private var base = ""        // the address in use now
+    private var retried = false  // the other address was tried after this one failed
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -43,13 +48,15 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             // Links to other sites (LinkedIn searches and profiles) open in the phone's browser or LinkedIn app.
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
-                if (req.url.host == Uri.parse(prefs.getString("url", "")).host) return false
+                if (addresses(prefs).any { Uri.parse(it).host == req.url.host }) return false
                 startActivity(Intent(Intent.ACTION_VIEW, req.url))
                 return true
             }
             override fun onPageFinished(view: WebView, url: String) = offerShared()
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
-                if (req.isForMainFrame) askAddress("Couldn't open ${req.url}. Is the phone on the office Wi-Fi, and is the address right?")
+                if (!req.isForMainFrame) return
+                if (!retried && addresses(prefs).size > 1) { retried = true; open("", skip = base) }
+                else askAddress("Couldn't open ${req.url}. Check the addresses, and that the phone is online.")
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -63,12 +70,21 @@ class MainActivity : Activity() {
             }
         }
         keepShared(intent)
-        val url = prefs.getString("url", null)
         when {
-            state != null -> web.restoreState(state)
-            url != null -> web.loadUrl(url.substringBefore('#') + linkOf(intent).let { if (it.isEmpty()) "" else "#/$it" })
+            state != null -> web.restoreState(state).also { base = addresses(prefs).firstOrNull() ?: "" }
+            addresses(prefs).isNotEmpty() -> open(linkOf(intent))
             else -> askAddress(null)
         }
+    }
+
+    // Shavak's address if the phone can reach it just now, else the one for outside; then that page.
+    private fun open(link: String, skip: String? = null) {
+        val all = addresses(prefs).filter { it != skip }
+        if (all.isEmpty()) return askAddress(null)
+        Thread {
+            val pick = if (all.size == 1) all[0] else all.firstOrNull { reachable(it) } ?: all.last()
+            runOnUiThread { base = pick; web.loadUrl("$pick/" + if (link.isEmpty()) "" else "#/$link") }
+        }.start()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -128,21 +144,24 @@ class MainActivity : Activity() {
         picked = null
     }
 
-    // Asked on first launch, and again whenever the tracker can't be reached (so a new address can be typed).
+    // Asked on first launch, and again whenever the tracker can't be reached (so an address can be put right).
     private fun askAddress(problem: String?) {
-        val box = EditText(this).apply {
-            setText(prefs.getString("url", "http://"))
-            hint = "http://192.168.1.20:8080"
+        val office = EditText(this).apply { setText(prefs.getString("url", "http://")); hint = "Office: http://192.168.1.20:8080" }
+        val away = EditText(this).apply { setText(prefs.getString("away", "")); hint = "Outside (optional): https://….pages.dev" }
+        val boxes = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 8, 48, 0)
+            addView(office); addView(away)
         }
         AlertDialog.Builder(this)
-            .setTitle("Tracker address")
-            .setMessage(problem ?: "The address you open the tracker at in a browser.")
-            .setView(box)
+            .setTitle("Tracker addresses")
+            .setMessage(problem ?: "In the office, the address you open the tracker at in a browser. Outside the office, its Cloudflare address, if it has one.")
+            .setView(boxes)
             .setCancelable(false)
             .setPositiveButton("Open") { _, _ ->
-                val url = box.text.toString().trim()
-                prefs.edit().putString("url", url).apply()
-                web.loadUrl(url)
+                prefs.edit().putString("url", office.text.toString().trim()).putString("away", away.text.toString().trim()).apply()
+                retried = false
+                open("")
             }
             .show()
     }

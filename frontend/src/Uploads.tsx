@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, useKept, useLive, ApiError, fmtDay, go, tabHeaders, takeShared, todayIST, type ContactBrief, type ContactDetail, type Upload } from "./api";
+import { api, RELAYED, useKept, useLive, ApiError, fmtDay, go, tabHeaders, takeShared, todayIST, type ContactBrief, type ContactDetail, type Upload } from "./api";
 import { Icon, Waiting } from "./Art";
 import { ask, say } from "./ask";
 import { roleAt, StatusBadge } from "./Contacts";
@@ -150,7 +150,7 @@ function UploadList({ ids, staff, overview = false }: { ids?: number[]; staff: b
   const pending = rows?.some(u => u.extraction_status === "pending");
   useEffect(() => {
     if (!pending) return;
-    const t = setInterval(load, 4000);
+    const t = setInterval(load, RELAYED ? 15000 : 4000);
     return () => clearInterval(t);
   }, [pending, query]); // eslint-disable-line react-hooks/exhaustive-deps
 

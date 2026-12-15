@@ -118,24 +118,44 @@ Updating later: `git pull && docker compose up -d --build` on the server.
 
 There's no iPhone app (building one needs a Mac, and a free Apple account makes it stop working every 7 days). The website does the same job: on the iPhone, open the tracker's address in **Safari**, tap **Share**, then **Add to Home Screen**. It gets the app's icon and opens full screen, without Safari's bars. Uploading screenshots, CSV downloads, printing and dark mode all work; updates arrive by themselves. What it can't do, unlike the Android app: take screenshots shared from Photos, or show phone notifications (an iPhone allows those only for HTTPS sites). Like the Android app, it reaches Shavak only on the office Wi-Fi.
 
-## Reach Shavak from outside through a Cloudflare Tunnel
+## Use the tracker from outside the office (Cloudflare Pages)
 
-If Shavak already runs `cloudflared` for other projects, add the tracker to that tunnel instead of setting up a cloud server: nothing moves, and the screenshot reader stays next to the data. Point the whole site at the tunnel (Shavak serves both the website and the API on one port); don't put the website on Cloudflare Pages separately, or the login cookie becomes cross-site.
+Shavak takes no connections from outside, so from outside the office the website runs on Cloudflare Pages (free) and
+reaches Shavak through Google Drive, the same way as Abhilekh's student site. The site's one function
+(`functions/api/[[path]].js`, the relay itself in `relay/relay.mjs`) writes each request into a Drive folder;
+`backend/app/relay.py` on Shavak picks it up, replays it against the tracker's own API and writes the answer back.
+Shavak only ever connects out, to Google. Logins, roles and every rule are Shavak's own, so nothing else changes. Each
+click from outside takes a few seconds (two Drive writes), and pages refresh every minute instead of every 15 seconds.
+Up to about 20 screenshots go in one upload. In the office nothing changes: use Shavak's own address as before.
 
-- Tunnel managed in the dashboard: Zero Trust → Networks → Tunnels → the tunnel → Public Hostname → Add: subdomain `outreach`, your domain, type **HTTP**, URL **`localhost:8080`** (your `WEB_PORT`).
-- Tunnel run from a `config.yml`: add, above the final catch-all rule, then restart `cloudflared`:
-  ```yaml
-    - hostname: outreach.yourdomain.com
-      service: http://localhost:8080
-  ```
+1. **Drive sign-in, on Shavak.** The relay uses a Google sign-in with Drive access. Abhilekh's will do (it's already on
+   Shavak); then create the relay's folder and get the settings:
+   ```bash
+   ./local.sh relay-setup ~/pgcp-doc-verification/backend/secrets/drive_token.json
+   ```
+   It copies the sign-in to `data/drive_token.json` and prints the settings for steps 2 and 3. Keep them private.
+2. **Start the relay.** Add the printed `RELAY_REQUESTS_FOLDER=...` to `.env`, then `./local.sh stop && ./local.sh start`.
+   `./local.sh status` shows `relay: running`; its log is `data/logs/relay.log`.
+3. **The site, on Cloudflare.** Workers & Pages → Create → Pages → Connect to Git → this repository. Framework preset:
+   none. Build command: `cd frontend && npm ci --no-audit --no-fund && npm run build`. Build output directory:
+   `frontend/dist`. Root directory: empty. Under Variables add `NODE_VERSION` = `22`, `VITE_RELAY` = `1`, and the
+   four printed by step 1 (the three Google ones as secrets). Deploy. The site is `https://<project name>.pages.dev`,
+   and every push to `main` updates it by itself.
+4. **Phones.**
+   - Android app (1.4 or later): it asks for two addresses, Shavak's and the `pages.dev` one, and picks Shavak whenever
+     the phone can reach it, the Cloudflare one otherwise. An app set up before keeps working in the office and asks
+     for the outside address the first time Shavak can't be reached. Notifications come both ways.
+   - iPhone: an iPhone can't switch between the two by itself. Add the `pages.dev` address to the Home Screen to have it
+     work everywhere (a little slower in the office too), or keep Shavak's for office-only.
+   - Each address is its own website, so log in once on each.
 
-`https://outreach.yourdomain.com` then works from anywhere, and `http://<Shavak IP>:8080` still works in the office. Leave `COOKIE_SECURE` unset, so that office address keeps working (over the tunnel the cookie travels over HTTPS anyway). Optional: a Cloudflare Access policy on that hostname letting in only the officer's, HoD's and admin's emails, so nobody else even sees the login page.
+If outside access stops working: `./local.sh status` (is the relay running?) and `data/logs/relay.log`.
 
 ## Android app
 
 [android/](android/) is a small Kotlin app that opens the tracker's own website, so every screen and every website update shows up in it with no new APK. It adds only what a phone browser view can't do by itself: choosing screenshots from the gallery, sharing them to it from the gallery (Share → Outreach Tracker; they open on the Upload page, ready to send), saving CSVs to Downloads, printing the report (or saving it as PDF), and the back button. LinkedIn links open in the phone's browser or LinkedIn app. Needs Android 10 or newer.
 
-On first launch it asks for the tracker's address, the same one you'd type in a browser (e.g. `https://outreach.yourdomain.com` through the Cloudflare Tunnel below, which works in the office and outside; or `http://<Shavak IP>:8080`, office Wi-Fi only). If the address can't be reached later, it asks again.
+On first launch it asks for two addresses: Shavak's (`http://<Shavak IP>:8080`, the one you'd type in a browser in the office) and, if set up, the Cloudflare one for outside the office (see **Use the tracker from outside the office**). It uses Shavak's whenever the phone can reach it. If neither can be reached, it asks again.
 
 **Build the APK** (needs only Docker; the first build downloads a few GB), in PowerShell from the repo folder:
 

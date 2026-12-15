@@ -46,11 +46,12 @@ class NoticeJob : JobService() {
         private fun check(context: Context) {
             val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
             val key = prefs.getString("key", null) ?: return
-            val base = prefs.getString("url", null)?.trimEnd('/') ?: return
             val after = prefs.getInt("after", 0)
+            // Shavak if the phone can reach it, else through Cloudflare (which takes a few seconds).
+            val base = addresses(prefs).firstOrNull { reachable(it) } ?: return
             val http = URL("$base/api/notifications/app?after=$after").openConnection() as HttpURLConnection
             http.connectTimeout = 15000
-            http.readTimeout = 15000
+            http.readTimeout = 30000
             http.setRequestProperty("X-App-Key", key)
             if (http.responseCode != 200) return  // 401: the password was changed; signing in again fixes it
             val notes = JSONArray(http.inputStream.bufferedReader().use { it.readText() })
@@ -75,3 +76,15 @@ class NoticeJob : JobService() {
         }
     }
 }
+
+/** The tracker's addresses, Shavak's first: "url" (office) and "away" (Cloudflare), whichever are set. */
+fun addresses(prefs: android.content.SharedPreferences) = listOfNotNull(prefs.getString("url", null), prefs.getString("away", null))
+    .map { it.trim().substringBefore('#').trimEnd('/') }.filter { it.startsWith("http") }.distinct()
+
+/** Answers within a second and a half. Off the office network, Shavak's address doesn't answer at all. */
+fun reachable(base: String) = try {
+    (URL("$base/favicon.svg").openConnection() as HttpURLConnection).run {
+        connectTimeout = 1500; readTimeout = 3000
+        (responseCode in 200..399).also { disconnect() }
+    }
+} catch (e: Exception) { false }

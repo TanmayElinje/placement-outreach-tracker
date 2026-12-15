@@ -123,7 +123,10 @@ export function ago(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" });
 }
 
-const LIVE_MS = 15000;
+/** Built for Cloudflare Pages (VITE_RELAY=1): every request goes to Shavak through Drive and takes seconds, so
+ *  pages refresh less often (relay/relay.mjs). */
+export const RELAYED = !!import.meta.env.VITE_RELAY;
+const LIVE_MS = RELAYED ? 60000 : 15000;
 
 /** Runs load() now (unless now=false) and again every 15 s while the tab is visible, and when the tab is shown
  *  again, so changes made by other people appear without reloading.
