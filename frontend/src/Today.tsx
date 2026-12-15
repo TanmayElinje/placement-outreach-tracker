@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Count, Icon, Waiting } from "./Art";
 import { say } from "./ask";
 import { api, useKept, useLive, rememberList, go, fmtDay, reminderReason, todayIST, type Contact } from "./api";
-import { COLOR, roleAt } from "./Contacts";
+import { COLOR, roleAt, shortRole } from "./Contacts";
 
 type TodayData = { due: Contact[]; your_move: Contact[]; new: Contact[] };
 
@@ -42,8 +42,7 @@ function Person({ c, open, when, late, children }: {
     <div className="flex items-center gap-3 px-4 py-3 text-sm transition-colors duration-150 hover:bg-accent-50 sm:gap-4 sm:px-5">
       <a href={`#/contacts/${c.id}`} onClick={open} className="min-w-0 flex-1" title={roleAt(c)}>
         <span className="block truncate text-base font-medium text-slate-900">{c.name}</span>
-        {/* A LinkedIn headline can run on ("HR | Talent | ..."): its first part says enough here. */}
-        <span className="block truncate text-slate-500">{roleAt({ ...c, designation: c.designation.split(" | ")[0] })}</span>
+        <span className="block truncate text-slate-500">{roleAt({ ...c, designation: shortRole(c.designation) })}</span>
         {c.status === "Moved offline" && c.offline_note && <span className="block truncate text-slate-500">Note: {c.offline_note}</span>}
         <span className={`block tabular-nums sm:hidden ${tone}`}>{when}</span>
       </a>

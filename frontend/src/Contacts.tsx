@@ -24,6 +24,8 @@ export function StatusBadge({ c }: { c: Pick<Contact, "status" | "closed_outcome
 }
 
 export const roleAt = (c: Pick<Contact, "designation" | "company">) => [c.designation, c.company.name].filter(Boolean).join(" @ ");
+/** A LinkedIn headline can run on ("HR | Talent | ..."): its first part says enough in a list. The rest is on hover. */
+export const shortRole = (designation: string) => designation.split(" | ")[0];
 
 /** `from` names the list for the contact page's Back/Next (its ids default to these rows).
  *  `selected`/`toggle`: show a tick box on each row, for marking or deleting several at once. */
@@ -39,7 +41,7 @@ export function ContactTable({ rows, from, selected, toggle }: {
       <table className="w-full text-sm">
         <thead className="border-b border-slate-200 text-left text-slate-500">
           <tr>{toggle && <th className="w-10 py-2.5 pl-4"><span className="sr-only">Select</span></th>}
-            <th className={th}>Name</th><th className={`${th} hidden lg:table-cell`}>Designation</th><th className={`${th} hidden sm:table-cell`}>Company</th>
+            <th className={th}>Name</th><th className={`${th} hidden sm:table-cell`}>Company</th>
             <th className={`${th} hidden sm:table-cell`}>Status</th><th className={`${th} hidden text-right md:table-cell`}>Updated</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-200">
@@ -54,14 +56,15 @@ export function ContactTable({ rows, from, selected, toggle }: {
                 </td>
               )}
               <td className="px-4 py-3">
-                <a className="font-medium text-slate-900" href={`#/contacts/${c.id}`} onClick={e => e.preventDefault()}>{c.name}</a>
+                <a className="text-base font-semibold text-slate-900" href={`#/contacts/${c.id}`} onClick={e => e.preventDefault()}>{c.name}</a>
                 {/* A phone has no room for columns: the rest goes under the name. */}
-                <div className="mt-0.5 text-slate-500 lg:hidden"><span className="sm:hidden">{roleAt(c)}</span><span className="hidden sm:inline">{c.designation}</span></div>
+                <div className="mt-0.5 line-clamp-1 text-slate-500" title={c.designation}>
+                  {shortRole(c.designation)}<span className="sm:hidden">{c.designation && " @ "}{c.company.name}</span>
+                </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 sm:hidden"><StatusBadge c={c} /><Flags c={c} /></div>
               </td>
-              <td className="hidden px-4 py-3 text-slate-600 lg:table-cell">{c.designation}</td>
               <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">{c.company.name}</td>
-              <td className="hidden px-4 py-3 sm:table-cell"><span className="flex flex-wrap items-center gap-x-3"><StatusBadge c={c} /><Flags c={c} /></span></td>
+              <td className="hidden px-4 py-3 sm:table-cell"><span className="flex flex-wrap items-center gap-x-3 lg:whitespace-nowrap"><StatusBadge c={c} /><Flags c={c} /></span></td>
               <td className="hidden px-4 py-3 text-right whitespace-nowrap text-slate-400 md:table-cell" title={fmtDate(c.updated_at)}>{ago(c.updated_at)}</td>
             </tr>
           ))}
