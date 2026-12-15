@@ -6,7 +6,9 @@ Cloudflare Pages instead, and its one function (relay/relay.mjs) hands every req
     browser -> Cloudflare function -> Drive folder -> this (polls it) -> Shavak's own API on localhost
             <- (polls the same file)              <- answer written into the same file
 
-Shavak only ever connects out, to Google. Each request is replayed against the tracker's own API, so logins, roles
+Shavak only ever connects out, to Google. Faster, when set up (RELAY_HUB_URL and RELAY_HUB_KEY): Shavak also keeps a
+line open to Cloudflare (hub/hub.mjs) and answers what comes down it in a fraction of a second; Drive is then the
+fallback, for when the line is down and for anything over 1 MiB. Each request is replayed against the tracker's own API, so logins, roles
 and every rule work exactly as in the office. In the office nothing changes: the browser talks to Shavak directly.
 
     python -m app.relay setup TOKEN.json   once: create the Drive folder, print the settings for both sides
@@ -41,6 +43,53 @@ def pack(data: dict) -> str:
 
 def unpack(text: str) -> dict:
     return json.loads(gzip.decompress(base64.b64decode(text[2:])))
+
+
+def frame(details: dict, content: bytes) -> bytes:
+    """A request or answer down the line: its details as JSON, then its content as it is (relay.mjs, frame())."""
+    head = json.dumps(details).encode()
+    return len(head).to_bytes(4, "big") + head + content
+
+
+def unframe(data: bytes) -> tuple[dict, bytes]:
+    size = int.from_bytes(data[:4], "big")
+    return json.loads(data[4:4 + size]), data[4 + size:]
+
+
+HUB_LIMIT = 1_000_000 - 4096  # Cloudflare's 1 MiB per message, less room for the details
+
+
+def answer_hub(ws, lock: threading.Lock, message: bytes, api: httpx.Client) -> None:
+    rid, (request, body) = message[:36], unframe(message[36:])
+    try:
+        details, content = forward(request, body or None, api)
+    except Exception:  # noqa: BLE001 - the browser gets an answer either way
+        log.exception("Request down the line failed")
+        details, content = {"status": 502, "content_type": "application/json"}, b'{"detail": "Something went wrong. Try again."}'
+    out = frame(details, content)
+    if len(out) > HUB_LIMIT:
+        out = frame({"too_big": True}, b"")  # the website asks again through Drive
+    with lock:
+        ws.send(rid + out)
+    log.info("%s %s -> %s (line)", request.get("method", "?"), request.get("path", "?"), details["status"])
+
+
+def serve_hub(url: str, key: str, api: httpx.Client) -> None:
+    """Keep the line to Cloudflare open, and answer whatever comes down it. Reconnects by itself."""
+    from websockets.sync.client import connect
+
+    while True:
+        try:
+            with connect(url, additional_headers={"Authorization": f"Bearer {key}"}, max_size=2**21, open_timeout=20) as ws:
+                log.info("Line to Cloudflare open: %s", url)
+                lock = threading.Lock()
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    for message in ws:
+                        if isinstance(message, bytes):
+                            pool.submit(answer_hub, ws, lock, message, api)
+        except Exception as e:  # noqa: BLE001 - offline, Cloudflare restarting: try again
+            log.warning("Line to Cloudflare closed (%s), reopening in 5 s", e)
+        time.sleep(5)
 
 
 def allowed(method: str, path: str) -> bool:
@@ -147,10 +196,13 @@ def run_once(drive: Drive, folder: str, api: httpx.Client, pool, seen: set[str])
 
 def run_forever() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request is ours, not two
     folder = os.environ["RELAY_REQUESTS_FOLDER"]
     drive, seen = Drive(os.environ["RELAY_TOKEN_FILE"]), set()
     api = api_client(os.environ["RELAY_API_URL"])
     log.info("Relay started: Drive folder %s -> %s", folder, api.base_url)
+    if os.environ.get("RELAY_HUB_URL") and os.environ.get("RELAY_HUB_KEY"):
+        threading.Thread(target=serve_hub, args=(os.environ["RELAY_HUB_URL"], os.environ["RELAY_HUB_KEY"], api), daemon=True).start()
     with ThreadPoolExecutor(max_workers=8) as pool:
         while True:
             try:

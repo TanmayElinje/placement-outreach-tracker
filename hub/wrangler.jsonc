@@ -1,0 +1,11 @@
+// The hub Worker (hub.mjs), deployed from this folder: Cloudflare → Workers & Pages → Create application →
+// From Git repository, with the path set to "hub" (README). The website's Pages project binds to its Hub class.
+{
+  "name": "outreach-hub",
+  "main": "hub.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  // Free plan: Durable Objects must be the SQLite kind (this one stores nothing).
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }]
+}

@@ -10,8 +10,12 @@
 // write two. A body that is files (screenshots) is the file's content, passed through untouched: Cloudflare's free
 // plan allows a few milliseconds of processing per request, too few to re-encode a picture.
 //
+// Faster still, when set up: Shavak keeps a line open to Cloudflare (hub/hub.mjs) and requests go down that, in a
+// fraction of a second. Drive stays for when the line is down, and for anything over Cloudflare's 1 MiB per message.
+//
 // Environment (printed by `./local.sh relay-setup` on Shavak):
-// RELAY_REQUESTS_FOLDER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN.
+// RELAY_REQUESTS_FOLDER, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN; for the line, the HUB
+// binding (to the outreach-hub Worker's Hub) and HUB_KEY.
 
 const DRIVE = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
@@ -34,6 +38,44 @@ export async function unpack(text) {
 
 export const allowed = (method, path) => ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)
   && path.startsWith("/api/") && !path.includes("..") && !path.includes("//") && !path.includes("\\");
+
+// A request or an answer down the line: its details as JSON, then its content as it is.
+export function frame(details, content) {
+  const head = new TextEncoder().encode(JSON.stringify(details));
+  const out = new Uint8Array(4 + head.length + (content?.byteLength ?? 0));
+  new DataView(out.buffer).setUint32(0, head.length);
+  out.set(head, 4);
+  if (content?.byteLength) out.set(new Uint8Array(content), 4 + head.length);
+  return out;
+}
+export function unframe(bytes) {
+  const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0);
+  return [JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + size))), bytes.subarray(4 + size)];
+}
+const HUB_LIMIT = 1_000_000 - 4096; // Cloudflare's 1 MiB per message, less room for the details
+
+/** The answer, as the browser gets it, whichever way it came. */
+function answered(answer, content) {
+  const out = new Headers({ "Content-Type": answer.content_type || "application/json",
+    // A screenshot never changes: kept by the browser, so it comes through once.
+    "Cache-Control": answer.content_type?.startsWith("image/") ? "private, max-age=604800" : "no-store" });
+  for (const cookie of answer.set_cookie ?? []) out.append("Set-Cookie", cookie);
+  return new Response(answer.status === 204 ? null : content, { status: answer.status, headers: out });
+}
+
+/** Down Shavak's open line; null if there's no line, or the answer is too big for it (then Drive takes it). */
+async function viaHub(env, request, body) {
+  if (!env.HUB || (body?.byteLength ?? 0) > HUB_LIMIT) return null;
+  try {
+    const got = await env.HUB.get(env.HUB.idFromName("shavak")).fetch("https://hub/request", { method: "POST", body: frame(request, body) });
+    if (!got.ok) return null;
+    const [answer, content] = unframe(new Uint8Array(await got.arrayBuffer()));
+    return answer.too_big ? null : answered(answer, content);
+  } catch (err) {
+    console.error("relay: the line to Shavak failed, using Drive", err);
+    return null;
+  }
+}
 
 const reply = (status, detail) => new Response(JSON.stringify({ detail }), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -65,8 +107,11 @@ export async function relay(req, deps = {}) {
 
   const headers = {};
   for (const name of PASSED) if (req.headers.get(name)) headers[name] = req.headers.get(name);
+  const request = { method: req.method, path: url.pathname, query: url.search.slice(1), headers };
+  const fast = await viaHub(env, request, body);
+  if (fast) return fast;
   const meta = { name: `req-${crypto.randomUUID()}`, parents: [env.RELAY_REQUESTS_FOLDER],
-    description: await pack({ method: req.method, path: url.pathname, query: url.search.slice(1), headers }),
+    description: await pack(request),
     appProperties: { body: body?.byteLength ? "1" : "0" } };
 
   let token, id;
@@ -100,11 +145,7 @@ export async function relay(req, deps = {}) {
     const answer = await unpack(file.description);
     const content = file.appProperties.inline === "1" ? answer.body : await (await http(`${DRIVE}/${id}?alt=media`, auth)).arrayBuffer();
     await remove();
-    const out = new Headers({ "Content-Type": answer.content_type || "application/json",
-      // A screenshot never changes: kept by the browser, so it comes through Drive once.
-      "Cache-Control": answer.content_type?.startsWith("image/") ? "private, max-age=604800" : "no-store" });
-    for (const cookie of answer.set_cookie ?? []) out.append("Set-Cookie", cookie);
-    return new Response(answer.status === 204 ? null : content, { status: answer.status, headers: out });
+    return answered(answer, content);
   }
   await remove();
   return reply(504, "The tracker is taking a while to answer. Try again in a minute.");

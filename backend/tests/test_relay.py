@@ -29,3 +29,19 @@ def test_relay_passes_logins_and_keeps_none(db, officer):
 def test_pack_round_trip():
     data = {"status": 200, "body": "Priya · Infosys ₹"}
     assert relay.unpack(relay.pack(data)) == data
+
+
+def test_line_frames_and_too_big(db, officer, monkeypatch):
+    sent = []
+
+    class Line:  # the open line to Cloudflare, as answer_hub sees it
+        def send(self, data):
+            sent.append(data)
+
+    rid = b"0" * 36
+    monkeypatch.setattr(relay, "forward", lambda request, body, api: ({"status": 200, "content_type": "image/png"}, body))
+    relay.answer_hub(Line(), relay.threading.Lock(), rid + relay.frame({"method": "POST", "path": "/api/x"}, b"png"), None)
+    assert sent[0][:36] == rid and relay.unframe(sent[0][36:]) == ({"status": 200, "content_type": "image/png"}, b"png")
+    # Over Cloudflare's 1 MiB per message: the website is told to ask again through Drive.
+    relay.answer_hub(Line(), relay.threading.Lock(), rid + relay.frame({"method": "GET", "path": "/api/x"}, b"x" * 1_000_000), None)
+    assert relay.unframe(sent[1][36:]) == ({"too_big": True}, b"")

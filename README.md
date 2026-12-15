@@ -149,7 +149,28 @@ Up to about 20 screenshots go in one upload. In the office nothing changes: use 
      work everywhere (a little slower in the office too), or keep Shavak's for office-only.
    - Each address is its own website, so log in once on each.
 
-If outside access stops working: `./local.sh status` (is the relay running?) and `data/logs/relay.log`.
+**Faster: the open line (recommended).** Through Drive each click takes a few seconds. With this, Shavak keeps a line
+open **out** to Cloudflare (it reaches `*.pages.dev`) and requests come down it in a fraction of a second; Drive stays
+as the fallback when the line is down and for anything over 1 MB. It uses a small extra Worker, `outreach-hub`
+([hub/hub.mjs](hub/hub.mjs)), holding the line in a free Cloudflare Durable Object.
+
+5. **A key both sides share.** On Shavak: `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Add to `.env`:
+   ```
+   RELAY_HUB_URL=wss://<project name>.pages.dev/hub/connect
+   RELAY_HUB_KEY=<that key>
+   ```
+6. **The hub Worker.** Cloudflare → Workers & Pages → Create application → From Git repository → Continue with GitHub →
+   this repository. Project name: `outreach-hub` (as `"name"` in [hub/wrangler.jsonc](hub/wrangler.jsonc)). Build
+   command: empty. Deploy command: `npx wrangler deploy`. Path (root directory): `hub`. Deploy. It has no public address
+   of its own; only the website's function talks to it.
+7. **Connect the website to it.** The Pages project → Settings → Bindings → Add → Durable Object namespace: variable name
+   `HUB`, Worker `outreach-hub`, class `Hub`. Then Settings → Variables and Secrets: add `HUB_KEY` as a Secret, the same
+   key as step 5. Then Deployments → the latest → ⋯ → Retry deployment, so both take effect.
+8. **On Shavak:** `git pull && ./local.sh setup && ./local.sh stop && ./local.sh start` (setup installs `websockets`).
+   `data/logs/relay.log` shows "Line to Cloudflare open"; requests that came down it end in "(line)".
+
+If outside access stops working: `./local.sh status` (is the relay running?) and `data/logs/relay.log`. The line
+reopens by itself within 5 seconds of a drop; meanwhile requests go through Drive.
 
 ## Android app
 
