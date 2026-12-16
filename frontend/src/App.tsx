@@ -254,9 +254,9 @@ function PhoneBars({ links, current, todayCount, user, roleLabel, logout }: Menu
         <a href="#/" className="flex items-center gap-3"><Mark className="size-7" /><span className="font-display text-base font-medium">Outreach Tracker</span></a>
         {user.role === "officer" && <Bell />}
       </header>
-      {more && <div className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={() => setMore(false)} />}
+      {more && <div className="fade-in fixed inset-0 z-30 bg-black/30 md:hidden" onClick={() => setMore(false)} />}
       {more && (
-        <div className="rise glass fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl p-2 md:hidden">
+        <div className="pop glass fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 origin-bottom-right rounded-2xl p-2 md:hidden">
           <p className="px-3 pt-1 pb-2 text-xs text-slate-500"><span className="font-medium text-slate-900">{user.name}</span> · {roleLabel}</p>
           {rest.map(([key, label]) => <a key={key} href={`#/${key}`} className={`${row} ${current === key ? "text-accent-700" : ""}`}><Icon name={key as IconName} />{label}</a>)}
           <button className={row} onClick={turn}><Icon name={dark ? "sun" : "moon"} />{dark ? "Light mode" : "Dark mode"}</button>

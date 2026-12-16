@@ -244,6 +244,19 @@ dialog::backdrop { backdrop-filter: blur(7px); }
 .grow-y { transform-origin: bottom; animation: grow-y 700ms var(--ease-out) calc(80ms + var(--i, 0) * 12ms) backwards; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
 .toast-in { animation: toast-in 200ms var(--ease-out); }
+/* Going: quicker than coming, back the way it came. */
+@keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+.toast-out { animation: toast-out 150ms ease-in forwards; }
+/* A panel opening out of the button that opened it (set its origin there), and closing. */
+@keyframes pop { from { opacity: 0; transform: scale(0.96); } }
+.pop { animation: pop 180ms var(--ease-out) backwards; }
+@keyframes fade-in { from { opacity: 0; } }
+.fade-in { animation: fade-in 150ms var(--ease-out) backwards; }
+@keyframes fade-out { to { opacity: 0; } }
+.fade-out { animation: fade-out 120ms ease-in forwards; }
+/* The bell's next or previous 5, coming from below or above (--from). */
+@keyframes page-in { from { opacity: 0; transform: translateY(var(--from, 8px)); } }
+.page-in { animation: page-in 180ms var(--ease-out) backwards; }
 /* The postmark coming down on good news, held, then gone. */
 @keyframes stamp {
   0% { opacity: 0; transform: scale(1.8) rotate(8deg); }

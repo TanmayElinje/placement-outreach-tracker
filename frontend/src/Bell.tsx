@@ -12,16 +12,18 @@ export function Bell({ row, reveal }: { row?: string; reveal?: string }) {
   const [kept, setNotes] = useKept<Notice[]>("notices");
   const notes = kept ?? [];
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);  // fading out, then gone
   const [start, setStart] = useState(0);  // position of the first notice shown
+  const [step, setStep] = useState(0);  // the last page turn: 1 = to older ones, -1 = to newer, 0 = none yet
   useLive(() => api<Notice[]>("/notifications").then(setNotes, () => {}), []);
   const unread = notes.filter(n => !n.read).length;
 
   const toggle = () => {
-    setOpen(!open);
-    setStart(0);
-    if (!open && unread) api("/notifications/read", "POST").catch(() => {});  // still shown bold until closed
-    else if (open) setNotes(notes.map(n => ({ ...n, read: true })));
+    if (open) { setClosing(true); setNotes(notes.map(n => ({ ...n, read: true }))); return; }
+    setOpen(true); setStart(0); setStep(0);
+    if (unread) api("/notifications/read", "POST").catch(() => {});  // still shown bold until closed
   };
+  const turn = (by: number) => { setStart(start + by * PAGE); setStep(by); };
   const follow = (n: Notice) => { toggle(); if (n.link) go(n.link); };
   const pager = "btn-text min-h-8 px-2 disabled:invisible";
 
@@ -36,24 +38,26 @@ export function Bell({ row, reveal }: { row?: string; reveal?: string }) {
       {open && <>
         <div className="fixed inset-0 z-40" onClick={toggle} />
         <div role="dialog" aria-label="Notifications" onKeyDown={e => e.key === "Escape" && toggle()}
-          className={`rise fixed z-50 max-h-[80vh] overflow-y-auto rounded-2xl border border-slate-200 bg-paper text-slate-700 shadow-lift ${row
-            ? "bottom-4 left-63 w-96" : "inset-x-3 top-16"}`}>
+          onAnimationEnd={e => { if (closing && e.target === e.currentTarget) { setOpen(false); setClosing(false); } }}
+          className={`${closing ? "fade-out" : "pop"} fixed z-50 max-h-[80vh] overflow-y-auto rounded-2xl border border-slate-200 bg-paper text-slate-700 shadow-lift ${row
+            ? "bottom-4 left-63 w-96 origin-bottom-left" : "inset-x-3 top-16 origin-top-right"}`}>
           <h2 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold">Notifications</h2>
           {notes.length === 0
             ? <p className="p-4 text-sm text-slate-500">Nothing yet. The 9:30 AM list and screenshots from the HoD show up here.</p>
-            : notes.slice(start, start + PAGE).map(n => (
+            : <div key={start} className={step ? "page-in" : undefined} style={{ "--from": `${step * 8}px` } as React.CSSProperties}>
+              {notes.slice(start, start + PAGE).map(n => (
               <button key={n.id} onClick={() => follow(n)}
                 className="relative block w-full cursor-pointer border-b border-slate-200 py-3 pr-4 pl-8 text-left text-sm transition-colors last:border-0 hover:bg-accent-50">
                 {!n.read && <span className="absolute top-5 left-4 size-2 rounded-full bg-pink-600" />}
                 <span className={`block whitespace-pre-line ${n.read ? "text-slate-600" : "font-medium text-slate-900"}`}>{n.text}</span>
                 <span className="mt-1 block text-xs text-slate-400">{ago(n.created_at)}</span>
               </button>
-            ))}
+            ))}</div>}
           {notes.length > PAGE && (
             <div className="flex items-center justify-between gap-2 border-t border-slate-200 p-2">
-              <button disabled={start === 0} onClick={() => setStart(start - PAGE)} className={pager}>Show previous 5</button>
+              <button disabled={start === 0} onClick={() => turn(-1)} className={pager}>Show previous 5</button>
               <span className="text-xs text-slate-400 tabular-nums">{start + 1}–{Math.min(start + PAGE, notes.length)} of {notes.length}</span>
-              <button disabled={start + PAGE >= notes.length} onClick={() => setStart(start + PAGE)} className={pager}>Show 5 more</button>
+              <button disabled={start + PAGE >= notes.length} onClick={() => turn(1)} className={pager}>Show 5 more</button>
             </div>
           )}
         </div>

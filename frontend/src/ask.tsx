@@ -19,7 +19,7 @@ export const postmark = (text: string) => dispatchEvent(new CustomEvent("postmar
 /** Mounted once, in App. */
 export function Messages() {
   const [question, setQuestion] = useState<Parameters<typeof put>[0]>(null);
-  const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [toast, setToast] = useState<{ text: string; bad?: boolean; going?: boolean } | null>(null);
   const [mark, setMark] = useState<{ text: string; n: number } | null>(null);
   useEffect(() => {
     put = q => setQuestion(was => { was?.answer(false); return q; });
@@ -27,7 +27,7 @@ export function Messages() {
     const show = (text: string, bad = false) => {
       setToast({ text, bad });
       clearTimeout(timer);
-      timer = window.setTimeout(() => setToast(null), bad ? 5000 : 1800);
+      timer = window.setTimeout(() => setToast(t => t && { ...t, going: true }), bad ? 5000 : 1800);
     };
     const saved = () => show("Saved");
     const told = (e: Event) => show((e as CustomEvent<string>).detail, true);
@@ -42,7 +42,7 @@ export function Messages() {
   return (
     <>
       {toast && (
-        <div role="status" className={`toast-in fixed bottom-24 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-lift md:bottom-6 print:hidden ${
+        <div role="status" onAnimationEnd={() => toast.going && setToast(null)} className={`${toast.going ? "toast-out" : "toast-in"} fixed bottom-24 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-lift md:bottom-6 print:hidden ${
           toast.bad ? "bg-rose-700" : "bg-accent-950"}`}>{toast.text}</div>
       )}
       {mark && (

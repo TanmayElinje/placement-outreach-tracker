@@ -34,12 +34,14 @@ function Group({ dot, title, hint, children }: { dot: string; title: string; hin
 }
 
 /** One person: who they are on the left, how long and what to press on the right. */
-function Person({ c, open, when, late, children }: {
-  c: Contact; open: (e: React.MouseEvent) => void; when: string; late?: string | false; children?: React.ReactNode;
+function Person({ c, open, when, late, going, children }: {
+  c: Contact; open: (e: React.MouseEvent) => void; when: string; late?: string | false; going?: boolean; children?: React.ReactNode;
 }) {
   const tone = late ? `font-medium ${late}` : "text-slate-500";
+  // Done with (Nudged): it folds away and the rest close up, instead of jumping when the list reloads.
   return (
-    <div className="flex items-center gap-3 px-4 py-3 text-sm transition-colors duration-150 hover:bg-accent-50 sm:gap-4 sm:px-5">
+    <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${going ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}>
+    <div className="flex min-h-0 overflow-hidden items-center gap-3 px-4 py-3 text-sm transition-colors duration-150 hover:bg-accent-50 sm:gap-4 sm:px-5">
       <a href={`#/contacts/${c.id}`} onClick={open} className="min-w-0 flex-1" title={roleAt(c)}>
         <span className="block truncate text-base font-medium text-slate-900">{c.name}</span>
         <span className="block truncate text-slate-500">{roleAt({ ...c, designation: shortRole(c.designation) })}</span>
@@ -48,6 +50,7 @@ function Person({ c, open, when, late, children }: {
       </a>
       <span className={`hidden shrink-0 text-right tabular-nums sm:block ${tone}`}>{when}</span>
       {children}
+    </div>
     </div>
   );
 }
@@ -72,6 +75,7 @@ const LIST = "divide-y divide-slate-200 overflow-hidden rounded-2xl border borde
 export function Today() {
   const [data, setData] = useKept<TodayData>("today");
   const [all, setAll] = useState(false); // every New contact, not just the first ones
+  const [gone, setGone] = useState<number[]>([]); // nudged, folding away until the list reloads
   const load = () => api<TodayData>("/today").then(setData, () => {});
   useLive(load, []);
   if (!data) return <Waiting rows={5} />;
@@ -94,10 +98,10 @@ export function Today() {
                   {list.map(c => {
                     const late = !!c.next_reminder_on && c.next_reminder_on < today;
                     return (
-                      <Person key={c.id} c={c} open={open(c.id)} late={late && "text-rose-700"} when={late ? `Due ${fmtDay(c.next_reminder_on!).replace(/ \d{4}$/, "")}` : "Today"}>
+                      <Person key={c.id} c={c} open={open(c.id)} going={gone.includes(c.id)} late={late && "text-rose-700"} when={late ? `Due ${fmtDay(c.next_reminder_on!).replace(/ \d{4}$/, "")}` : "Today"}>
                         {c.profile_url && <a className="btn-light px-2.5" href={c.profile_url} target="_blank" rel="noreferrer" title="Open LinkedIn profile" aria-label={`Open ${c.name}'s LinkedIn profile`}><Icon name="out" className="size-4" /></a>}
                         {c.status === "Messaged" && !c.follow_up_on &&
-                          <button className="btn" onClick={() => api(`/contacts/${c.id}/nudge`, "POST").then(load, e => say(e.message))}>Nudged</button>}
+                          <button className="btn" onClick={() => api(`/contacts/${c.id}/nudge`, "POST").then(() => { setGone(g => [...g, c.id]); setTimeout(load, 220); }, e => say(e.message))}>Nudged</button>}
                       </Person>
                     );
                   })}
