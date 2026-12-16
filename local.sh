@@ -24,7 +24,7 @@ PG="$DATA/postgres"
 running() { [ -f "$DATA/$1.pid" ] && kill -0 "$(cat "$DATA/$1.pid")" 2>/dev/null; }
 
 stop_apps() {  # waits until they've exited, so a quick restart finds the port free
-  for p in relay bot backend; do
+  for p in relay backend; do
     if running $p; then
       kill "$(cat "$DATA/$p.pid")"
       for _ in $(seq 50); do running $p || break; sleep 0.2; done
@@ -59,9 +59,6 @@ start)
   if ! running backend; then
     (cd backend; nohup uvicorn app.main:app --host 0.0.0.0 --port "$PORT" >> "$DATA/logs/backend.log" 2>&1 & echo $! > "$DATA/backend.pid")
   fi
-  if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && ! running bot; then
-    (cd backend; nohup python bot.py >> "$DATA/logs/bot.log" 2>&1 & echo $! > "$DATA/bot.pid")
-  fi
   if [ -n "${RELAY_REQUESTS_FOLDER:-}" ] && ! running relay; then  # from outside the office, through Drive
     (cd backend; RELAY_TOKEN_FILE="$DATA/drive_token.json" RELAY_API_URL="http://127.0.0.1:$PORT" \
       nohup python -m app.relay >> "$DATA/logs/relay.log" 2>&1 & echo $! > "$DATA/relay.pid")
@@ -76,7 +73,7 @@ stop)
   echo "Stopped."
   ;;
 status)
-  for p in backend bot relay; do running $p && echo "$p: running" || echo "$p: stopped"; done
+  for p in backend relay; do running $p && echo "$p: running" || echo "$p: stopped"; done
   pg_ctl -D "$PG" status >/dev/null 2>&1 && echo "database: running" || echo "database: stopped"
   ;;
 relay-setup)  # ./local.sh relay-setup TOKEN.json : a Google sign-in with Drive access, e.g. Abhilekh's drive_token.json

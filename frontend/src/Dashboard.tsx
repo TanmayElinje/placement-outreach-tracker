@@ -33,7 +33,7 @@ export function Dashboard({ staff }: { staff: boolean }) {
     <div className="space-y-5">
       <h2 className="hidden font-display text-2xl font-medium print:block">Outreach report: {period}</h2>
       <div className="flex flex-wrap items-end gap-2 print:hidden">
-        <label className="label">Month
+        <label className="label w-48">Month
           <input type="month" className="input mt-1.5" value={month} onChange={e => setMonth(e.target.value)} />
         </label>
         {month !== thisMonth && <button className="btn-light" onClick={() => setMonth(thisMonth)}>This month</button>}

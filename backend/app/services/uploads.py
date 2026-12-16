@@ -69,7 +69,7 @@ def check_not_repeated(db: Session, files: list[tuple[str, bytes]]):
         raise RepeatedUploads("\n".join(lines), repeats)
 
 
-def save_upload(db: Session, user: User, data: bytes, source: str = "web") -> Upload:
+def save_upload(db: Session, user: User, data: bytes) -> Upload:
     ext = image_ext(data)
     if not ext:
         raise ServiceError("Only PNG, JPEG or WebP screenshots can be uploaded")
@@ -78,7 +78,7 @@ def save_upload(db: Session, user: User, data: bytes, source: str = "web") -> Up
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     name = f"{uuid4().hex}.{ext}"
     (UPLOAD_DIR / name).write_bytes(data)
-    upload = Upload(uploaded_by=user.id, file_path=name, source=source, sha256=fingerprint(data))
+    upload = Upload(uploaded_by=user.id, file_path=name, sha256=fingerprint(data))
     db.add(upload)
     db.commit()
     return upload

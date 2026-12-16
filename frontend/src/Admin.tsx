@@ -8,7 +8,6 @@ const ROLES: [Role, string][] = [["officer", "Placement officer"], ["uploader", 
 export function Admin() {
   const [users, setUsers] = useKept<User[]>("users");
   const [error, setError] = useState("");
-  const [invite, setInvite] = useState<{ name: string; code: string; link: string | null } | null>(null);
   const [adding, setAdding] = useState(false);
   const [changing, setChanging] = useState<User | null>(null); // whose password
   const load = () => api<User[]>("/users").then(setUsers);
@@ -21,14 +20,6 @@ export function Admin() {
   const patch = (u: User, body: object) => call(() => api(`/users/${u.id}`, "PATCH", body));
   const remove = async (u: User) => {
     if (await ask({ title: `Delete ${u.name}'s account?`, text: "This can't be undone.", yes: "Delete" })) call(() => api(`/users/${u.id}`, "DELETE"));
-  };
-  const makeInvite = (u: User) => call(async () => {
-    const r = await api<{ code: string; link: string | null }>(`/users/${u.id}/telegram-invite`, "POST");
-    setInvite({ name: u.name, ...r });
-  });
-  const unlink = async (u: User) => {
-    if (await ask({ title: `Unlink ${u.name}'s Telegram?`, text: "The bot stops answering them until they're invited again.", yes: "Unlink" }))
-      call(() => api(`/users/${u.id}/telegram-unlink`, "POST"));
   };
   const problem = error && <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>;
 
@@ -63,9 +54,6 @@ export function Admin() {
                 </label>
               : <p className="hidden text-slate-400 lg:block">Only officers get notices</p>}
             <div className="-mx-2 flex flex-wrap sm:col-span-2 lg:col-span-1 lg:flex-col lg:items-start">
-              {u.telegram_linked
-                ? <button className="btn-text" title="Telegram is linked" onClick={() => unlink(u)}>Unlink Telegram</button>
-                : <button className="btn-text" onClick={() => makeInvite(u)}>Telegram invite</button>}
               <button className="btn-text" onClick={() => { setError(""); setChanging(u); }}>Change password</button>
               <button className="btn-text text-rose-700 hover:bg-rose-50" onClick={() => remove(u)}>Delete</button>
             </div>
@@ -86,15 +74,6 @@ export function Admin() {
                 <input className="input mt-1.5" type="password" name="password" required minLength={8} autoFocus autoComplete="new-password" /></label>
               <button className="btn w-full">Change password</button>
             </form>
-          </Modal>
-        )}
-        {invite && (
-          <Modal title={`Telegram invite for ${invite.name}`} subtitle="Works once, for 7 days" onClose={() => setInvite(null)}>
-            <div className="space-y-4">
-              {invite.link && <p>Send them this link: <a className="link break-all" href={invite.link} target="_blank" rel="noreferrer">{invite.link}</a></p>}
-              <p>Or they open the bot and send <code className="rounded bg-slate-100 px-1.5 py-0.5 text-base">/start {invite.code}</code></p>
-              <button className="btn w-full" onClick={() => setInvite(null)}>Done</button>
-            </div>
           </Modal>
         )}
       </Suspense>

@@ -1,6 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text, false
+from sqlalchemy import DateTime, ForeignKey, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -24,16 +24,11 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(100), unique=True)
     password_hash: Mapped[str] = mapped_column(String(200))
     role: Mapped[str] = mapped_column(String(20))
-    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, unique=True)
     is_active: Mapped[bool] = mapped_column(default=True)
     email: Mapped[str | None] = mapped_column(String(200), nullable=True)  # officer's notices, if SMTP is set
     # The Android app's key for reading this officer's notifications in the background (login cookies lapse
     # after 30 idle minutes). Cleared when the admin changes the password.
     app_key: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
-
-    @property
-    def telegram_linked(self) -> bool:
-        return self.telegram_chat_id is not None
 
 class Company(Base):
     __tablename__ = "companies"
@@ -111,7 +106,7 @@ class Upload(Base):
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     file_path: Mapped[str] = mapped_column(String(300))
     sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # spots the same file sent again
-    source: Mapped[str] = mapped_column(String(10), default="web")  # web / telegram
+    source: Mapped[str] = mapped_column(String(10), default="web")  # web (older ones may say telegram)
     extraction_status: Mapped[str] = mapped_column(String(10), default="pending")  # pending / done / failed
     attempts: Mapped[int] = mapped_column(default=0)  # bad LLM answers so far; LLM being down doesn't count
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -162,15 +157,6 @@ class StatusHistory(Base):
     @property
     def changed_by_name(self) -> str | None:
         return self.changer.name if self.changer else None
-
-
-class TelegramInvite(Base):
-    """One-time code the admin gives a user; they send /start <code> to the bot to link their chat."""
-    __tablename__ = "telegram_invites"
-    code: Mapped[str] = mapped_column(String(20), primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Notification(Base):

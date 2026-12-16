@@ -54,7 +54,7 @@ function List({ title, head, rows }: { title: string; head: string[]; rows: Cell
 
 const addedBy = (c: Added) => {
   const u = c.uploads[0];
-  return u ? `${u.uploaded_by_name}, ${u.source === "telegram" ? "Telegram" : "website"}` : "By hand";
+  return u ? u.uploaded_by_name : "By hand";
 };
 
 // The officer's report for the HoD, for the Dashboard's month or all time (from = null: not ready). Generate Report prints the Dashboard with the

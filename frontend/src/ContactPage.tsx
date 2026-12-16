@@ -436,9 +436,9 @@ function Question({ text, yes, no, answer }: { text: React.ReactNode; yes: strin
   );
 }
 
-// "on 28 Nov 2026, 4:10 pm from a screenshot by HoD on Telegram" / "... added by hand"
+// "on 28 Nov 2026, 4:10 pm from a screenshot by HoD" / "... added by hand"
 function addedWhen(d: { created_at: string; uploads: UploadBrief[] }) {
   const u = d.uploads[0];
   if (!u) return `on ${fmtDate(d.created_at)}, by hand`;
-  return `on ${fmtDate(u.created_at)} from a screenshot by ${u.uploaded_by_name} ${u.source === "telegram" ? "on Telegram" : "on the website"}`;
+  return `on ${fmtDate(u.created_at)} from a screenshot by ${u.uploaded_by_name}`;
 }

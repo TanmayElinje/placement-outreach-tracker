@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from ..db import SessionLocal
 from ..models import Notification, Upload, User, now
 from .contacts import today_lists
-from .telegram import today_header
 
 log = logging.getLogger(__name__)
 SMTP_HOST = os.environ.get("SMTP_HOST", "")
@@ -59,10 +58,13 @@ def _people(contacts) -> str:
 def daily(session_factory=SessionLocal):
     """09:30 IST: the Today list. Nothing to do, nothing sent."""
     with session_factory() as db:
-        if not any(today_lists(db).values()):
+        lists = today_lists(db)
+        if not any(lists.values()):
             return
-        header, due = today_header(db)
-        notify(db, "Today: " + header + ("\n" + _people(due) if due else ""), "today")
+        due, new, mine = lists["due"], len(lists["new"]), len(lists["your_move"])
+        text = (f"{len(due)} follow-up{'s' if len(due) != 1 else ''} due" if due else "No follow-ups due today") + \
+            (f", {mine} waiting on your move" if mine else "") + f", {new} new contact{'s' if new != 1 else ''} to process."
+        notify(db, "Today: " + text + ("\n" + _people(due) if due else ""), "today")
 
 
 def screenshots_read(session_factory=SessionLocal):

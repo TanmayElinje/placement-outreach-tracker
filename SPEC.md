@@ -21,7 +21,7 @@ C-DAC Mumbai's placement team reaches out to recruiters and hiring managers on L
 
 | Role | Who (now) | Can do |
 |---|---|---|
-| Admin | Tanmay | Everything, plus manage users and Telegram invite codes |
+| Admin | Tanmay | Everything, plus manage users |
 | Officer | Placement officer | See and edit all contacts and companies, change statuses, log messages, see dashboard |
 | Uploader | HoD | Upload screenshots; see only their own uploads and each one's current status |
 
@@ -29,7 +29,7 @@ C-DAC Mumbai's placement team reaches out to recruiters and hiring managers on L
 
 ## 4. Core flow
 
-1. **Upload.** Uploader sends one or more screenshots (web app or Telegram bot).
+1. **Upload.** Uploader sends one or more screenshots (web app, from the office or through Cloudflare Pages from anywhere).
 2. **Extract.** A vision LLM reads each screenshot and returns name, designation, company. A screenshot may contain more than one person (e.g. search results); create one contact per person.
 3. **Review.** New contacts appear with status **New**. The officer checks and corrects the extracted fields.
 4. **Find profile.** For each contact the app shows a **"Search on LinkedIn"** link (pre-filled with name + company). The officer clicks it, finds the right person, and pastes the profile URL back.
@@ -101,28 +101,13 @@ Screens, nothing more:
 6. **Upload**: drag-and-drop multiple screenshots; shows extraction results.
 7. **My screenshots** (uploaders): their uploads and current status of each contact.
 8. **Dashboard**: total contacted, replied, moved offline, closed by outcome; counts by status; simple filter by month. Plus count of pending connection requests.
-9. **Admin**: users, roles, Telegram invite codes.
+9. **Admin**: users and roles.
 
-Must be usable on a phone browser too (responsive), even though phones mainly use the bot.
+Must be usable on a phone browser too (responsive); phones use the website (or the Android/iPhone app that opens it).
 
-### 10.2 Telegram bot (phones, from anywhere)
+### 10.2 Phones and outside the office
 
-Runs with **long polling** from the office server (no inbound connections needed).
-
-**Linking:** admin generates an invite code in the web app; the user sends `/start <code>` to the bot. Only linked users can use it; ignore everyone else.
-
-**Uploader (HoD):**
-- Send one or more screenshots → bot replies with what it extracted, e.g. "Added: Priya Sharma, Talent Acquisition Lead @ Infosys".
-- `/status` → their recent uploads and current status.
-
-**Officer:**
-- Daily message at 9:30 AM IST: follow-ups due + count of New contacts.
-- `/today` → same list on demand.
-- Each contact card shows name, designation, company, current status, profile link (opens LinkedIn app), and buttons: **Request sent · Connected · Messaged · Nudged · Replied · Moved offline · Close · Snooze 3 days**.
-- **Log reply** button → bot asks for text → saved to the timeline.
-- Close asks for the outcome via buttons. Moved offline asks for a short note.
-
-Web app and bot use the same backend API. An action on one is instantly visible on the other.
+The Telegram bot planned here was built and later removed: the website runs on Cloudflare Pages too, so phones and laptops anywhere use the website (or the Android/iPhone app that opens it).
 
 **Notifications (added later, officer only, not the HoD):** the 9:30 AM Today list, and screenshots the HoD sent once they've been read (one notice per batch). Each shows under a bell in the web app, as a phone notification in the Android app (checked every 15 minutes while the phone can reach the server), and by email through Gmail SMTP if set up.
 
@@ -135,9 +120,9 @@ Web app and bot use the same backend API. An action on one is instantly visible 
 
 ## 12. Deployment
 
-- **App server:** small always-on machine/VM on the office network. Runs backend, database, frontend and Telegram bot.
+- **App server:** small always-on machine/VM on the office network. Runs backend, database and frontend.
 - **LLM:** separate, on PARAM Shavak, called over the internal network. The tracker must keep working if the LLM is down.
-- **Access:** laptops via office network or C-DAC VPN. Phones via the Telegram bot.
+- **Access:** laptops via office network or C-DAC VPN. From anywhere (phones too) via the website on Cloudflare Pages.
 - Everything free/open-source. No paid APIs.
 
 ## 13. Future (not in v1)
@@ -147,5 +132,5 @@ Web app and bot use the same backend API. An action on one is instantly visible 
 
 ## 14. Open items to confirm before deploying
 
-- IT: VPN access for HoD and officer laptops; a VM/machine for the app server; outbound HTTPS to api.telegram.org from that server.
+- IT: VPN access for HoD and officer laptops; a VM/machine for the app server.
 - PARAM Shavak: how much GPU can be used, and whether a long-running Ollama service is allowed.
