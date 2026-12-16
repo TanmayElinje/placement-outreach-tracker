@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Icon, Waiting } from "./Art";
+import { Icon } from "./Art";
 import { api, useKept, printPage, saveCsv, fmtDate, todayIST, useLive, type ContactBrief, type UploadBrief } from "./api";
 import { lastDay, type Numbers } from "./Dashboard";
 import { overTime, type Timeline } from "./Charts";
@@ -57,16 +57,15 @@ const addedBy = (c: Added) => {
   return u ? `${u.uploaded_by_name}, ${u.source === "telegram" ? "Telegram" : "website"}` : "By hand";
 };
 
-// The officer's monthly report for the HoD, under the Dashboard's charts for the month picked: print the page (or save
-// it as PDF) with the browser, or download a CSV for Excel.
-export function ForHod({ month }: { month: string }) {
+// The officer's monthly report for the HoD, from the Dashboard's month: Generate Report prints the Dashboard with the
+// lists below added (or saves it as PDF); Download for Excel saves a CSV. The lists show only on paper.
+export function useReport(month: string) {
   const today = todayIST();
-  const [from, to] = [month + "-01", lastDay(month)];
+  const [from, to] = [month + "-01", lastDay(month || "2000-01")];
   const [r, setR] = useKept<ReportData>(`report/${from}/${to}`);
   const [error, setError] = useState("");
-  useLive(() => api<ReportData>(`/report?start=${from}&end=${to}`)
-    .then(d => { setR(d); setError(""); }, e => setError(e.message)), [from, to]);
-
+  useLive(() => { if (month) api<ReportData>(`/report?start=${from}&end=${to}`)
+    .then(d => { setR(d); setError(""); }, e => setError(e.message)); }, [from, to]);
   const period = new Date(from + "T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   const asOf = to >= today ? "right now" : `at the end of ${period}`;
 
@@ -87,22 +86,17 @@ export function ForHod({ month }: { month: string }) {
     saveCsv(`outreach-report-${month}.csv`, text);
   };
 
-  return (
-    <>
-      <div className="flex flex-wrap items-end gap-2 pt-3 print:hidden">
-        <h2 className="mr-auto font-display text-2xl font-medium">Report for HoD</h2>
-        <button className="btn" onClick={printPage} disabled={!r}><Icon name="print" className="size-4" />Print / save as PDF</button>
-        <button className="btn-light" onClick={csv} disabled={!r}><Icon name="download" className="size-4" />Download for Excel</button>
-      </div>
-      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-      {!r && !error && <Waiting />}
-      {r && <>
-        <section className="card break-inside-avoid sm:p-6">
-          <h2 className="flex items-baseline gap-2 font-semibold">Companies reached<span className="text-sm font-normal text-slate-500 tabular-nums">{r.companies_reached.length}</span></h2>
-          <p className="mt-2 max-w-prose text-sm leading-relaxed">{r.companies_reached.join(", ") || "None this month"}</p>
-        </section>
-        {sections(r).map(([title, head, rows]) => <List key={title} title={title} head={head} rows={rows} />)}
-      </>}
-    </>
-  );
+  const buttons = <>
+    <button className="btn" onClick={printPage} disabled={!r}><Icon name="print" className="size-4" />Generate Report</button>
+    <button className="btn-light" onClick={csv} disabled={!r}><Icon name="download" className="size-4" />Download for Excel</button>
+    {error && <p role="alert" className="w-full text-sm text-rose-700">{error}</p>}
+  </>;
+  const lists = r && <div className="hidden space-y-5 print:block">
+    <section className="card break-inside-avoid sm:p-6">
+      <h2 className="flex items-baseline gap-2 font-semibold">Companies reached<span className="text-sm font-normal text-slate-500 tabular-nums">{r.companies_reached.length}</span></h2>
+      <p className="mt-2 max-w-prose text-sm leading-relaxed">{r.companies_reached.join(", ") || "None this month"}</p>
+    </section>
+    {sections(r).map(([title, head, rows]) => <List key={title} title={title} head={head} rows={rows} />)}
+  </div>;
+  return { buttons, lists };
 }
