@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Waiting } from "./Art";
 import { api, useKept, useLive } from "./api";
 import { ChartSet, type Timeline } from "./Charts";
+import { ForHod } from "./Report";
 
 export const lastDay = (month: string) => {
   const [y, m] = month.split("-").map(Number);
@@ -13,7 +14,7 @@ export type Numbers = {
   closed_by_outcome: Record<string, number>; by_status: Record<string, number>;
 };
 
-export function Dashboard() {
+export function Dashboard({ staff }: { staff: boolean }) {
   // Opens on this month (IST), so the figures start afresh each month. "" = all time.
   const thisMonth = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
@@ -27,7 +28,8 @@ export function Dashboard() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end gap-2">
+      <h2 className="hidden font-display text-2xl font-medium print:block">Outreach report: {period}</h2>
+      <div className="flex flex-wrap items-end gap-2 print:hidden">
         <label className="label">Month
           <input type="month" className="input mt-1.5" value={month} onChange={e => setMonth(e.target.value)} />
         </label>
@@ -37,6 +39,7 @@ export function Dashboard() {
       </div>
       {n ? <ChartSet n={n} timeline={n.timeline} period={period} inTitles asOf={asOf}
         start={month ? month + "-01" : undefined} end={month ? lastDay(month) : undefined} /> : <Waiting />}
+      {staff && month && <ForHod month={month} />}
     </div>
   );
 }

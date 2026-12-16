@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Icon, Waiting } from "./Art";
 import { api, useKept, printPage, saveCsv, fmtDate, todayIST, useLive, type ContactBrief, type UploadBrief } from "./api";
-import { lastDay, Pending, type Numbers } from "./Dashboard";
-import { ChartSet, overTime, type Timeline } from "./Charts";
+import { lastDay, type Numbers } from "./Dashboard";
+import { overTime, type Timeline } from "./Charts";
 
 type Added = ContactBrief & { created_at: string; uploads: UploadBrief[] };
 type Lead = ContactBrief & { offline_note: string | null };
@@ -57,13 +57,11 @@ const addedBy = (c: Added) => {
   return u ? `${u.uploaded_by_name}, ${u.source === "telegram" ? "Telegram" : "website"}` : "By hand";
 };
 
-// The officer's monthly report for the HoD: print it (or save as PDF) with the browser, or download a CSV for Excel.
-export function Report() {
+// The officer's monthly report for the HoD, under the Dashboard's charts for the month picked: print the page (or save
+// it as PDF) with the browser, or download a CSV for Excel.
+export function ForHod({ month }: { month: string }) {
   const today = todayIST();
-  const thisMonth = today.slice(0, 7);
-  const [month, setMonth] = useState(thisMonth);
   const [from, to] = [month + "-01", lastDay(month)];
-  const lastMonth = new Date(Date.parse(thisMonth + "-01") - 86400000).toISOString().slice(0, 7);
   const [r, setR] = useKept<ReportData>(`report/${from}/${to}`);
   const [error, setError] = useState("");
   useLive(() => api<ReportData>(`/report?start=${from}&end=${to}`)
@@ -90,31 +88,21 @@ export function Report() {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end gap-2 print:hidden">
-        <label className="label">Month
-          <input type="month" className="input mt-1.5" value={month} max={thisMonth} onChange={e => e.target.value && setMonth(e.target.value)} />
-        </label>
-        {month === thisMonth
-          ? <button className="btn-light" onClick={() => setMonth(lastMonth)}>Last month</button>
-          : <button className="btn-light" onClick={() => setMonth(thisMonth)}>This month</button>}
-        <button className="btn sm:ml-auto" onClick={printPage} disabled={!r}><Icon name="print" className="size-4" />Print / save as PDF</button>
+    <>
+      <div className="flex flex-wrap items-end gap-2 pt-3 print:hidden">
+        <h2 className="mr-auto font-display text-2xl font-medium">Report for HoD</h2>
+        <button className="btn" onClick={printPage} disabled={!r}><Icon name="print" className="size-4" />Print / save as PDF</button>
         <button className="btn-light" onClick={csv} disabled={!r}><Icon name="download" className="size-4" />Download for Excel</button>
       </div>
       {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       {!r && !error && <Waiting />}
       {r && <>
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pt-3">
-          <h2 className="font-display text-2xl font-medium">Outreach report: {period}</h2>
-          <Pending n={r} asOf={asOf} />
-        </div>
-        <ChartSet n={r} timeline={r.timeline} start={from} end={to} period={period} inTitles={false} asOf={asOf} />
         <section className="card break-inside-avoid sm:p-6">
           <h2 className="flex items-baseline gap-2 font-semibold">Companies reached<span className="text-sm font-normal text-slate-500 tabular-nums">{r.companies_reached.length}</span></h2>
           <p className="mt-2 max-w-prose text-sm leading-relaxed">{r.companies_reached.join(", ") || "None this month"}</p>
         </section>
         {sections(r).map(([title, head, rows]) => <List key={title} title={title} head={head} rows={rows} />)}
       </>}
-    </div>
+    </>
   );
 }

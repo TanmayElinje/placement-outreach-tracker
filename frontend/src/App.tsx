@@ -8,7 +8,6 @@ import { Admin } from "./Admin";
 import { UploadPage, UploadsPage } from "./Uploads";
 import { Today } from "./Today";
 import { Dashboard } from "./Dashboard";
-import { Report } from "./Report";
 import { Bell } from "./Bell";
 import { Backdrop, Icon, Mark, Postmark, type IconName } from "./Art";
 import { Messages } from "./ask";
@@ -19,7 +18,7 @@ import { Tooltip } from "./Tooltip";
 const IDLE_MS = 30 * 60 * 1000; // same 30 minutes as IDLE_MINUTES in backend/app/services/users.py
 
 // The order of the menu: a page comes in from the side it lies on.
-const ORDER = ["dashboard", "today", "contacts", "companies", "upload", "uploads", "report", "admin"];
+const ORDER = ["dashboard", "today", "contacts", "companies", "upload", "uploads", "admin"];
 const parse = (hash: string) => hash.replace(/^#\/?/, "").split("/");
 
 // Hash routing (#/contacts/3): no router dependency, no server fallback config.
@@ -115,8 +114,7 @@ export default function App() {
   const groups: [string, [string, string][]][] = staff
     ? [["Overview", [["dashboard", "Dashboard"], ["today", "Today"]]],
        ["People", [["contacts", "Contacts"], ["companies", "Companies"]]],
-       ["Screenshots", [["upload", "Upload"], ["uploads", "Screenshots"]]],
-       ["Reports", [["report", "Report for HoD"]]]]
+       ["Screenshots", [["upload", "Upload"], ["uploads", "Screenshots"]]]]
     : [["Overview", [["dashboard", "Dashboard"], ["contacts", "Contacts"], ["companies", "Companies"]]],
        ["Screenshots", [["upload", "Upload"], ["uploads", "My screenshots"]]]];
   if (user.role === "admin") groups.push(["Settings", [["admin", "Users"]]]);
@@ -130,8 +128,8 @@ export default function App() {
     upload: ["Upload screenshots", "Send LinkedIn screenshots. The people in them are added automatically."],
     uploads: staff ? ["Screenshots", "Every screenshot sent in, and who was added from it."]
                    : ["My screenshots", "Screenshots you sent, and where each person is now."],
-    dashboard: ["Dashboard", "How outreach is going, overall or month by month."],
-    report: ["Report for HoD", "The month's outreach on a page or two. Print it, save it as PDF, or download it for Excel."],
+    dashboard: ["Dashboard", staff ? "How outreach is going, month by month, with the month's report for the HoD."
+                                   : "How outreach is going, overall or month by month."],
     admin: ["Users", "Who can log in and what they can do."],
   };
   const header = id ? null : titles[current];
@@ -139,7 +137,7 @@ export default function App() {
   let page;
   if (current === "upload") page = <UploadPage staff={staff} />;
   else if (current === "uploads") page = <UploadsPage staff={staff} />;
-  else if (current === "dashboard") page = <Dashboard />;
+  else if (current === "dashboard") page = <Dashboard staff={staff} />;
   // Contacts and companies: everyone can look; only the officer/admin can change anything.
   else if (current === "contacts" && id) page = <ContactPage key={id} id={Number(id)} readOnly={!staff} />;
   else if (current === "contacts") page = <Contacts readOnly={!staff} />;
@@ -147,7 +145,6 @@ export default function App() {
   else if (current === "companies") page = <Companies />;
   else if (!staff) page = <p className="empty">Page not found.</p>;
   else if (current === "today") page = <Today />;
-  else if (current === "report") page = <Report />;
   else if (current === "admin" && user.role === "admin") page = <Admin />;
   else page = <p className="empty">Page not found.</p>;
 
