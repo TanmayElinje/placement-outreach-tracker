@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Waiting } from "./Art";
-import { api, useKept, useLive } from "./api";
+import { api, todayIST, useKept, useLive } from "./api";
 import { ChartSet, type Timeline } from "./Charts";
 import { useReport } from "./Report";
 
@@ -24,7 +24,9 @@ export function Dashboard({ staff }: { staff: boolean }) {
     ? new Date(month + "-01T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" })
     : "all time";
 
-  const report = useReport(staff ? month : "");
+  // All time: from the first contact (the chart's first bar) to today.
+  const report = useReport(!staff ? null : month ? month + "-01" : n?.timeline.points[0]?.start ?? null,
+    month ? lastDay(month) : todayIST(), period);
   const asOf = month && month !== thisMonth ? `end of ${period}` : "right now";
 
   return (
@@ -36,12 +38,12 @@ export function Dashboard({ staff }: { staff: boolean }) {
         </label>
         {month !== thisMonth && <button className="btn-light" onClick={() => setMonth(thisMonth)}>This month</button>}
         {month && <button className="btn-light" onClick={() => setMonth("")}>All time</button>}
-        {staff && month && report.buttons}
+        {staff && report.buttons}
         {n && <Pending n={n} asOf={asOf} />}
       </div>
       {n ? <ChartSet n={n} timeline={n.timeline} period={period} inTitles asOf={asOf}
         start={month ? month + "-01" : undefined} end={month ? lastDay(month) : undefined} /> : <Waiting />}
-      {staff && month && report.lists}
+      {staff && report.lists}
     </div>
   );
 }

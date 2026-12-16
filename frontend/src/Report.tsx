@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Icon } from "./Art";
 import { api, useKept, printPage, saveCsv, fmtDate, todayIST, useLive, type ContactBrief, type UploadBrief } from "./api";
-import { lastDay, type Numbers } from "./Dashboard";
+import { type Numbers } from "./Dashboard";
 import { overTime, type Timeline } from "./Charts";
 
 type Added = ContactBrief & { created_at: string; uploads: UploadBrief[] };
@@ -57,16 +57,14 @@ const addedBy = (c: Added) => {
   return u ? `${u.uploaded_by_name}, ${u.source === "telegram" ? "Telegram" : "website"}` : "By hand";
 };
 
-// The officer's monthly report for the HoD, from the Dashboard's month: Generate Report prints the Dashboard with the
+// The officer's report for the HoD, for the Dashboard's month or all time (from = null: not ready). Generate Report prints the Dashboard with the
 // lists below added (or saves it as PDF); Download for Excel saves a CSV. The lists show only on paper.
-export function useReport(month: string) {
+export function useReport(from: string | null, to: string, period: string) {
   const today = todayIST();
-  const [from, to] = [month + "-01", lastDay(month || "2000-01")];
   const [r, setR] = useKept<ReportData>(`report/${from}/${to}`);
   const [error, setError] = useState("");
-  useLive(() => { if (month) api<ReportData>(`/report?start=${from}&end=${to}`)
+  useLive(() => { if (from) api<ReportData>(`/report?start=${from}&end=${to}`)
     .then(d => { setR(d); setError(""); }, e => setError(e.message)); }, [from, to]);
-  const period = new Date(from + "T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   const asOf = to >= today ? "right now" : `at the end of ${period}`;
 
   const csv = () => {
@@ -83,7 +81,7 @@ export function useReport(month: string) {
       ...[...sections(r), added(r)].flatMap(([title, head, rows]) => [[], [`${title} (${rows.length})`], head, ...rows]),
     ];
     const text = rows.map(row => row.map(v => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\r\n");
-    saveCsv(`outreach-report-${month}.csv`, text);
+    saveCsv(`outreach-report-${period.replaceAll(" ", "-").toLowerCase()}.csv`, text);
   };
 
   const buttons = <>
@@ -94,7 +92,7 @@ export function useReport(month: string) {
   const lists = r && <div className="hidden space-y-5 print:block">
     <section className="card break-inside-avoid sm:p-6">
       <h2 className="flex items-baseline gap-2 font-semibold">Companies reached<span className="text-sm font-normal text-slate-500 tabular-nums">{r.companies_reached.length}</span></h2>
-      <p className="mt-2 max-w-prose text-sm leading-relaxed">{r.companies_reached.join(", ") || "None this month"}</p>
+      <p className="mt-2 max-w-prose text-sm leading-relaxed">{r.companies_reached.join(", ") || "None"}</p>
     </section>
     {sections(r).map(([title, head, rows]) => <List key={title} title={title} head={head} rows={rows} />)}
   </div>;
