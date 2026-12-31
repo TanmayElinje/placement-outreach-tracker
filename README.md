@@ -44,6 +44,8 @@ For PARAM Shavak, where our account has no admin rights (no `sudo`, not in the `
 
 Other commands: `./local.sh stop`, `./local.sh status`. Logs are in `data/logs/` (`backend.log` first if something's wrong).
 
+Contacts saved with the company "Unknown" (the reader missed it): `./local.sh fill-companies` reads their screenshots again and fills in what it finds.
+
 Updating later: copy the new code over (`git pull`, or unpack a new zip over the folder; `data/` and `.env` are kept), then `./local.sh stop && ./local.sh setup && ./local.sh start`.
 
 Restore a backup (replaces the current data): `./local.sh restore 2026-12-01`, then `./local.sh start`. To bring data over from a Docker install, copy its `db-….dump` and `screenshots-….tgz` into `backups/` and restore them the same way.

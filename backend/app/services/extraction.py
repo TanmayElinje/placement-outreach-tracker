@@ -25,12 +25,19 @@ OCR_TIMEOUT = 600  # seconds; the first run may download the model
 MAX_CHARS = 12_000  # far more than one screenshot holds; keeps a request inside the model's context
 # LinkedIn's buttons sit beside the headline, so they'd land in the middle of one that wraps onto a second line.
 BUTTONS = {"connect", "message", "follow", "+ follow", "+follow", "following", "pending", "more"}
+# The OCR often joins these to the name before them: "Karishma MahajanShe/Her".
+PRONOUNS = re.compile(r"\(?(?:She|He|They)/(?:Her|Him|They|Them)(?:/\w+)?\)?")
+# "Davinder, Vaishnav and 41 other mutual connections": real names, but not whom the screenshot is about.
+MUTUAL = re.compile(r"^.*(?:\band\s+\d+\s+others?\b|\bother\s+mutual\b|\bmutual\s+connections?\b).*$", re.I | re.M)
+# The line under a profile's headline: "Company + 1 more", "Company + 1 more · School" or "Company · School".
+COMPANY_LINE = re.compile(
+    r"^(.+?)\s*(?:\+\s*\d+\s+more\b|·.*(?:universit|institut|college|school|vidya|academy|\bI[IT]T\b)).*$", re.I | re.M)
 LOW_SCORE = 0.8  # average OCR confidence (0 to 1) below which the officer is asked to check
 
 PROMPT = """Below is the text of a screenshot from LinkedIn, read by OCR, top to bottom. Text side by side on
 the screen is on one line, separated by " | ". A blank line is a gap on the screen. It may show one profile or a list
 of people (e.g. search results). A long headline may carry on over the next lines:
-read it whole. Ignore buttons, menus, ads, the phone's status bar and the viewer's own name.
+read it whole. Ignore buttons, menus, ads, mutual connections, the phone's status bar and the viewer's own name.
 List every person shown. For each person give:
 - name: their full name
 - designation: their current job title
@@ -117,11 +124,13 @@ def layout(found: list) -> str:
 
 def extract(image: bytes) -> tuple[list[Person], bool]:
     found = ocr(image)
-    text = layout(found)[:MAX_CHARS]
+    text = PRONOUNS.sub(" ", MUTUAL.sub("", layout(found)))[:MAX_CHARS].strip()
     if not text:
         return [], True
     score = sum(piece[-1] for piece in found) / len(found)
     people, unclear = parse(ask(text), text)
+    if len(people) == 1 and not people[0].company and (line := COMPANY_LINE.search(text)):
+        people[0].company = line[1]  # one profile, and the model missed the line that says it
     return people, unclear or score < LOW_SCORE
 
 

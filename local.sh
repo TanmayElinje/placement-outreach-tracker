@@ -2,6 +2,7 @@
 # Run the app without Docker or admin rights (e.g. on PARAM Shavak), from a conda env that has
 # Python 3.11+, PostgreSQL 16 and Node.js. See README "Run on Shavak without Docker".
 #   ./local.sh setup    once, and after every code update
+#   ./local.sh fill-companies   re-read the screenshots of contacts whose company is "Unknown"
 #   ./local.sh start | stop | status | backup | restore YYYY-MM-DD
 #   ./local.sh relay-setup TOKEN.json   once, for using the tracker from outside the office (README)
 # Everything the app stores lives in ./data (database, screenshots, logs); backups go to ./backups.
@@ -73,6 +74,9 @@ start)
   sleep 3
   running backend || { echo "The app didn't start. Last lines of data/logs/backend.log:"; tail -n 15 "$DATA/logs/backend.log"; exit 1; } >&2
   echo "Running on port $PORT. Logs: data/logs/"
+  ;;
+fill-companies)
+  (cd backend && python -c "from app.db import SessionLocal; from app.services.uploads import fill_unknown_companies as f; f(SessionLocal())")
   ;;
 stop)
   stop_apps

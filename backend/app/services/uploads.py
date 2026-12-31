@@ -11,9 +11,10 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
-from ..models import Contact, ContactUpload, Upload, User
+from ..models import Company, Contact, ContactUpload, Upload, User
 from . import extraction, notifications
-from .contacts import UNKNOWN, ServiceError, add_contact, ist_date, find_company, find_same_person, similar_company
+from .contacts import (UNKNOWN, ServiceError, add_contact, find_company, find_same_person, ist_date, similar_company,
+                       update_contact)
 
 log = logging.getLogger(__name__)
 
@@ -110,6 +111,26 @@ def add_person(db: Session, upload: Upload, name: str, designation: str, company
     same = find_same_person(db, contact)
     contact.duplicate_of_id = same.id if same else None
     return contact
+
+
+def fill_unknown_companies(db: Session):
+    """Read the screenshots of contacts saved as "Unknown" again and fill in the company, where it's found now.
+    Nothing else about them changes. Run by hand: ./local.sh fill-companies"""
+    unknown = db.scalars(select(Contact).where(Contact.company.has(Company.name == UNKNOWN)).order_by(Contact.id)).all()
+    print(f"{len(unknown)} contacts with an unknown company")
+    for contact in unknown:
+        found = ""
+        for upload in contact.uploads:
+            try:
+                people, _ = extraction.extract(file_path(upload).read_bytes())
+            except (extraction.BadOutput, OSError):
+                continue
+            found = found or next((p.company for p in people if p.name.lower() == contact.name.lower()), "")
+        if found:
+            suggestion = None if find_company(db, found) else similar_company(db, found)
+            contact.suggested_company_id = suggestion.id if suggestion else None
+            update_contact(db, contact, {"company": found})
+        print(f"{contact.name}: {found or 'still unknown'}", flush=True)
 
 
 def add_person_by_hand(db: Session, upload: Upload, name: str, designation: str, company: str) -> Contact:

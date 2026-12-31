@@ -1,4 +1,6 @@
 """Uploads and extraction with a fake LLM: success, LLM down, bad answers, company suggestion, duplicates."""
+import json
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -103,6 +105,44 @@ def test_extract(monkeypatch):
         extraction.extract(PNG)
     monkeypatch.setattr(extraction, "ocr", lambda image: [])
     assert extraction.extract(PNG) == ([], True)  # nothing written on it: not worth asking
+
+
+def test_company_line_when_the_model_misses_it(monkeypatch):
+    def read(*lines, company=""):
+        monkeypatch.setattr(extraction, "ocr", lambda image: [[0, i * 25, 100, i * 25 + 20, t, 0.99] for i, t in enumerate(lines)])
+        monkeypatch.setattr(extraction, "ask", lambda text: json.dumps(
+            {"people": [{"name": "Karishma Mahajan", "designation": "", "company": company}], "unclear": False}))
+        [person], _ = extraction.extract(PNG)
+        return person.company
+    top = "Karishma MahajanShe/Her · 2nd", "Business Analyst|SQL"
+    school = "Vidyapeeths Institute of Management Studies"
+    assert read(*top, "ScatterPie Analytics + 1 more · Bharati", school) == "ScatterPie Analytics"
+    assert read(*top, "WTW + 1 more", "Thane, Maharashtra, India") == "WTW"
+    assert read(*top, "Acme · Pune University") == "Acme"
+    assert read(*top, "Pune University", "Mumbai · Contact info", "12,175 followers · 500+ connections") == ""
+    assert read(*top, "Acme + 1 more", company="SQL") == "SQL"  # what the model found stays
+
+
+def test_pronouns_and_mutual_connections_are_left_out(monkeypatch):
+    asked = []
+    lines = ["Karishma MahajanShe/Her · 2nd", "Shell/Hero (He/Him)", "Davinder, Vaishnav and 41 other mutual", "connections",
+             "Dr Kiran, Vandana and 40", "other mutual connections", "Ravi is a mutual connection", "HR at HDFC Mutual Fund"]
+    monkeypatch.setattr(extraction, "ocr", lambda image: [piece(0, i * 25, t) for i, t in enumerate(lines)])
+    monkeypatch.setattr(extraction, "ask", lambda text: asked.append(text) or '{"people":[],"unclear":false}')
+    extraction.extract(PNG)
+    assert [line.strip() for line in asked[0].splitlines() if line.strip()] == \
+        ["Karishma Mahajan  · 2nd", "Shell/Hero", "HR at HDFC Mutual Fund"]
+
+
+def test_fill_unknown_companies(db, hod, monkeypatch):
+    fake_llm(monkeypatch, ([Person("Karishma Mahajan", "Analyst", ""), Person("Ravi", "HR", "")], False),
+             ([Person("karishma mahajan", "Boss", "ScatterPie Analytics"), Person("Ravi", "HR", "")], False),
+             extraction.BadOutput("x"))
+    upload = svc.save_upload(db, hod, PNG)
+    svc.process(db, upload)
+    svc.fill_unknown_companies(db)
+    assert [(c.name, c.designation, c.company.name) for c in upload.contacts] == \
+        [("Karishma Mahajan", "Analyst", "ScatterPie Analytics"), ("Ravi", "HR", "Unknown")]
 
 
 def test_ocr_runs_apart(monkeypatch, tmp_path):
