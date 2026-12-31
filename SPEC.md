@@ -113,7 +113,7 @@ The Telegram bot planned here was built and later removed: the website runs on C
 
 ## 11. Screenshot extraction
 
-- Vision LLM served by **Ollama on PARAM Shavak** (shared HPC; GPU availability varies). Default model: a ~7B vision model (e.g. Qwen2.5-VL 7B). Endpoint and model name come from config.
+- PaddleOCR (as in Abhilekh) turns the screenshot into text; **Nemotron, on the shared vLLM server on PARAM Shavak**, picks the people out of it. Endpoint, model name and key come from config.
 - Output: JSON list of `{name, designation, company}` per person found, plus a confidence flag if the image is unclear.
 - If the LLM is unavailable or times out: save the upload, mark it "pending extraction", retry in the background. The officer can always enter fields by hand.
 - Store original screenshots on disk; keep them linked to the contact.
@@ -133,4 +133,4 @@ The Telegram bot planned here was built and later removed: the website runs on C
 ## 14. Open items to confirm before deploying
 
 - IT: VPN access for HoD and officer laptops; a VM/machine for the app server.
-- PARAM Shavak: how much GPU can be used, and whether a long-running Ollama service is allowed.
+- PARAM Shavak: whether the owner of the vLLM server is fine with the tracker using it.

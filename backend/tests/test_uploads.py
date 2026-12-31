@@ -1,4 +1,5 @@
 """Uploads and extraction with a fake LLM: success, LLM down, bad answers, company suggestion, duplicates."""
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -46,15 +47,76 @@ def test_image_ext():
 
 
 def test_parse():
+    text = "Priya | 2nd\nTA Lead at Infosys\nRavi\nHR at Tata Consultancy\nServices"
     people, unclear = extraction.parse(
         '{"people":[{"name":" Priya ","designation":"TA Lead","company":"Infosys"},'
-        '{"name":"","designation":"x","company":"y"}],"unclear":true}')
+        '{"name":"","designation":"x","company":"y"}],"unclear":true}', text)
     assert people == [Person("Priya", "TA Lead", "Infosys")] and unclear
     made_up = '{"people":[{"name":"John Doe","designation":"Software Engineer","company":"TechCorp"}],"unclear":false}'
     looping = '{"people":[' + ",".join(['{"name":"Ravi","designation":"HR","company":"TCS"}'] * 2) + '],"unclear":false}'
     for bad in ["not json", '{"unclear":false}', '{"people":"x","unclear":false}', made_up, looping]:
         with pytest.raises(extraction.BadOutput):
-            extraction.parse(bad)
+            extraction.parse(bad, text)
+
+    def company(name):
+        return extraction.parse('{"people":[{"name":"Ravi","designation":"HR","company":"%s"}],"unclear":false}' % name, text)
+    assert company("Tata Consultancy Services") == ([Person("Ravi", "HR", "Tata Consultancy Services")], False)
+    assert company("Wipro") == ([Person("Ravi", "HR", "")], True)  # not on the screen: left out, officer asked
+
+
+def piece(x, y, text, h=20):
+    return [x, y, x + 100, y + h, text, 0.5]
+
+
+def test_layout():
+    # The Connect button sits level with the second line of a headline that wraps.
+    assert extraction.layout([piece(300, 31, "Connect"), piece(150, 2, "2nd"), piece(0, 0, "Priya"), piece(0, 25, "HR at Tata"),
+                              piece(0, 50, "Consultancy"), piece(0, 120, "Ravi")]) == \
+        "Priya | 2nd\nHR at Tata\nConsultancy\n\nRavi"
+    assert extraction.layout([]) == ""
+
+
+def test_extract(monkeypatch):
+    sent = []
+
+    def answer(status, body):
+        def post(url, **kw):
+            sent.append((url, kw))
+            return httpx.Response(status, json=body, request=httpx.Request("POST", url))
+        monkeypatch.setattr(httpx, "post", post)
+    monkeypatch.setattr(extraction, "READER_API_KEY", "k")
+    monkeypatch.setattr(extraction, "ocr", lambda image: [piece(0, 0, "Priya"), piece(0, 25, "HR at TCS")])
+    answer(200, {"choices": [{"message": {
+        "content": '{"people":[{"name":"Priya","designation":"HR","company":"TCS"}],"unclear":false}'}}]})
+    assert extraction.extract(PNG) == ([Person("Priya", "HR", "TCS")], True)  # hard to read: officer asked to check
+    url, kw = sent[0]
+    assert url.endswith("/v1/chat/completions") and kw["headers"] == {"Authorization": "Bearer k"}
+    for status, body in [(401, {}), (500, {}), (200, {}), (200, [])]:  # the server's trouble: the upload waits
+        answer(status, body)
+        with pytest.raises(extraction.LLMUnavailable):
+            extraction.extract(PNG)
+
+    def down(*a, **kw):
+        raise httpx.ConnectError("refused")
+    monkeypatch.setattr(httpx, "post", down)
+    with pytest.raises(extraction.LLMUnavailable):
+        extraction.extract(PNG)
+    monkeypatch.setattr(extraction, "ocr", lambda image: [])
+    assert extraction.extract(PNG) == ([], True)  # nothing written on it: not worth asking
+
+
+def test_ocr_runs_apart(monkeypatch, tmp_path):
+    program = tmp_path / "fake_ocr.py"
+    monkeypatch.setattr(extraction, "OCR_PROGRAM", str(program))
+    program.write_text("import sys; print('loading...'); print('[[0, 0, 9, 9, \"Zoë\", %d]]' % len(open(sys.argv[1], 'rb').read()))",
+                       encoding="utf-8")
+    assert extraction.ocr(PNG) == [[0, 0, 9, 9, "Zoë", len(PNG)]]
+    program.write_text("import sys; sys.exit(3)")  # not installed: the upload waits
+    with pytest.raises(extraction.LLMUnavailable):
+        extraction.ocr(PNG)
+    program.write_text("1/0")  # this screenshot's fault: tried again, then left for the officer
+    with pytest.raises(extraction.BadOutput):
+        extraction.ocr(PNG)
 
 
 def test_success_creates_new_contacts(db, hod, monkeypatch):

@@ -49,7 +49,14 @@ setup)
     initdb -D "$PG" -U tracker -E UTF8 --no-locale --auth=scram-sha-256 --pwfile="$DATA/.pw" >/dev/null
     rm "$DATA/.pw"
   fi
-  python -m pip install -q -r backend/requirements.txt
+  python -m pip install -q -r backend/requirements.txt -r backend/requirements-ocr.txt
+  # The OCR brings an OpenCV that needs libGL, which can't be installed without sudo: put the headless one's files
+  # over it if so (as in Abhilekh; the original stays recorded, because paddlex checks for it by name).
+  if ! python -c "import cv2" 2>/dev/null; then
+    v=$(python -m pip show opencv-contrib-python 2>/dev/null | awk '/^Version/{print $2}')
+    python -m pip install -q --no-deps --force-reinstall "opencv-contrib-python-headless${v:+==$v}"
+  fi
+  python -c "import cv2, paddleocr" || { echo "The OCR didn't install; see above."; exit 1; }
   (cd frontend && npm ci --no-audit --no-fund && npm run build)
   echo "Setup done. Start it with: ./local.sh start"
   ;;

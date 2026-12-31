@@ -1,0 +1,5 @@
+# The OCR, the same versions as Abhilekh. Kept apart because it is large (about 1 GB with its models); the tests run
+# without it.
+paddlepaddle==3.3.1
+paddleocr==3.7.0
+paddlex==3.7.2

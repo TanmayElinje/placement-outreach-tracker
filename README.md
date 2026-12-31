@@ -2,15 +2,15 @@
 
 What it is: [SPEC.md](SPEC.md). Build order: [PLAN.md](PLAN.md). Rules for working on it: [CLAUDE.md](CLAUDE.md).
 
-**Current state:** core tracker, screenshot uploads read by a vision LLM, follow-up reminders, Today screen, dashboard (also for the HoD), report for the HoD, notifications for the officer, backups. (The Telegram bot is gone: from anywhere, everyone uses the website on Cloudflare Pages.)
+**Current state:** core tracker, screenshot uploads read by OCR and an LLM, follow-up reminders, Today screen, dashboard (also for the HoD), report for the HoD, notifications for the officer, backups. (The Telegram bot is gone: from anywhere, everyone uses the website on Cloudflare Pages.)
 
 ## Set up on the office server
 
-Needs: a small always-on Linux VM with Docker (Compose v2), on the office network. Network access to the Ollama server on PARAM Shavak.
+Needs: a small always-on Linux VM with Docker (Compose v2), on the office network. Network access to the Nemotron (vLLM) server on PARAM Shavak.
 
 1. Copy this folder to the server.
-2. `cp .env.example .env` and fill it in: database password, a long random `JWT_SECRET`, admin login, and `OLLAMA_BASE_URL`. The variables are listed below.
-3. On the Ollama host: `ollama pull qwen2.5vl:7b`.
+2. `cp .env.example .env` and fill it in: database password, a long random `JWT_SECRET`, admin login, `READER_URL` and `READER_API_KEY`. The variables are listed below.
+3. Check the server can reach the reader: `curl -H "Authorization: Bearer <key>" <READER_URL>/v1/models` lists `nemotron-batch`.
 4. `docker compose up -d --build`. Database migrations run automatically when the backend starts.
 5. Open `http://<server>:8080` from a laptop on the office network or VPN, and log in as the admin.
 6. **Users** page: add the placement officer (role *Placement officer*) and the HoD (role *Uploader (HoD)*). See **Accounts** below.
@@ -30,8 +30,8 @@ For PARAM Shavak, where our account has no admin rights (no `sudo`, not in the `
    conda activate outreach-tracker
    ```
    If the env already exists, add what's missing instead: `conda install -y -n outreach-tracker -c conda-forge python=3.12 postgresql=16 nodejs=22`.
-2. **Screenshot reader:** `ollama pull qwen2.5vl:7b` (the model name ends in the letter L).
-3. **Settings:** in the project folder, `cp .env.example .env && nano .env`. Set strong `POSTGRES_PASSWORD`, `JWT_SECRET` and `ADMIN_PASSWORD`, and `OLLAMA_BASE_URL=http://localhost:11434` (Ollama is on the same machine). From outside the office, the HoD sends screenshots through the website on Cloudflare Pages (below). If port 8080 is taken on Shavak, set another `WEB_PORT`. The database listens only on Shavak itself, on port 5433 (`PGPORT` to change it).
+2. **Screenshot reader:** Nemotron, on the vLLM server Abhilekh uses. The OCR in front of it is Abhilekh's too (PaddleOCR); `setup` installs it (about 1 GB). The server belongs to someone else, so make sure they agree to the tracker using it.
+3. **Settings:** in the project folder, `cp .env.example .env && nano .env`. Set strong `POSTGRES_PASSWORD`, `JWT_SECRET` and `ADMIN_PASSWORD`, and copy `READER_URL`, `READER_MODEL`, `READER_API_KEY`, `OCR_MODEL` and `OCR_MODEL_DIR` from Abhilekh's `.env`. From outside the office, the HoD sends screenshots through the website on Cloudflare Pages (below). If port 8080 is taken on Shavak, set another `WEB_PORT`. The database listens only on Shavak itself, on port 5433 (`PGPORT` to change it).
 4. **Set up:** `./local.sh setup` (installs the Python packages, builds the website, creates the database; a few minutes).
 5. **Start:** `./local.sh start`. It keeps running after you log out. Open `http://<Shavak IP>:8080` from a laptop on the office network (try each address `hostname -I` shows, except `172.17.0.1`).
 6. **Accounts:** log in as the admin, then add the placement officer and the HoD on **Users**.
@@ -52,7 +52,7 @@ Restore a backup (replaces the current data): `./local.sh restore 2026-12-01`, t
 
 Use this when the app must be reachable from anywhere, not only the office network. It runs the same Docker setup on an Oracle Cloud "Always Free" server, with free HTTPS from Let's Encrypt (Caddy, in [docker-compose.public.yml](docker-compose.public.yml)). Only ports 80 and 443 are open, and login cookies are sent over HTTPS only.
 
-**What doesn't work there:** the screenshot reader. Ollama runs on PARAM Shavak inside the office network, which the cloud server can't reach. Screenshots still upload and wait to be read; the officer adds the people by hand from the screenshot (the app is built to work like this when the reader is down).
+**What doesn't work there:** the screenshot reader. Nemotron runs on PARAM Shavak inside the office network, which the cloud server can't reach. Screenshots still upload and wait to be read; the officer adds the people by hand from the screenshot (the app is built to work like this when the reader is down).
 
 1. **Account:** sign up at [oracle.com/cloud/free](https://www.oracle.com/cloud/free/). A card is needed to verify you; Always Free resources aren't charged. Pick the home region carefully (e.g. India South (Hyderabad) or India West (Mumbai)); it can't be changed later.
 2. **Server:** Compute → Instances → Create instance.
@@ -81,9 +81,9 @@ Use this when the app must be reachable from anywhere, not only the office netwo
    ```
    DOMAIN=cdac-outreach.duckdns.org
    COMPOSE_FILE=docker-compose.yml:docker-compose.public.yml
-   OLLAMA_BASE_URL=http://localhost:11434
+   READER_URL=http://localhost:8010
    ```
-   `OLLAMA_BASE_URL` points at nothing on purpose (see above).
+   `READER_URL` points at nothing on purpose (see above).
 8. **Start:** `docker compose up -d --build` (the first build takes a few minutes). Open `https://cdac-outreach.duckdns.org`; the certificate is fetched automatically on the first visit.
 9. **Accounts:** log in as the admin, add the officer and HoD with strong passwords (the site is public).
 10. **Backups:** set up the daily `backup.sh` cron as in **Backups** below, and copy `backups/` off the server now and then.
@@ -183,9 +183,11 @@ For the placement officer only (not the HoD): the **9:30 AM Today list** (follow
 | `JWT_SECRET` | Signs login cookies. Long random string. Changing it logs everyone out. |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME` | First admin, created on startup if that username doesn't exist yet. Changing the password here later does nothing; use Users → Change password. |
 | `WEB_PORT` | Port for the web app (default 8080) |
-| `OLLAMA_BASE_URL` | Ollama server with a vision model, e.g. `http://<param-shavak-host>:11434`. For Ollama on the same Windows/Mac machine as Docker: `http://host.docker.internal:11434` |
-| `OLLAMA_MODEL` | Vision model name (default `qwen2.5vl:7b`; pull it on the Ollama host with `ollama pull qwen2.5vl:7b`) |
-| `OLLAMA_TIMEOUT` | Seconds to wait for one screenshot (default 120) |
+| `READER_URL` | The vLLM server with Nemotron, e.g. `http://127.0.0.1:8010` on Shavak itself. For testing, Ollama on the same Windows/Mac machine as Docker also works: `http://host.docker.internal:11434` |
+| `READER_MODEL` | Model name on that server (default `nemotron-batch`) |
+| `READER_API_KEY` | The key its owner gave (the same as Abhilekh's). Empty = none sent. |
+| `READER_TIMEOUT` | Seconds to wait for one answer (default 120) |
+| `OCR_MODEL`, `OCR_MODEL_DIR` | PaddleOCR's model (default `PP-OCRv6_medium`, Abhilekh's) and a folder to read it from (`local.sh` only; on Shavak `/home/shared/models/paddleocr/official_models`). No folder, or not in it: downloaded once, on first use. |
 | `DOMAIN`, `COMPOSE_FILE` | Public server only; see **Put it on the internet**. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `APP_URL` | The officer's notices by email (see **Notifications**). Empty `SMTP_HOST` = no email. |
 
@@ -200,7 +202,7 @@ Screenshots are stored in the `screenshots` Docker volume; the database in `pgda
 
 ## What Phase 2 adds
 
-- **Upload** page (everyone): drop several screenshots at once. Each is saved, then read by the LLM in the background; the page updates itself and shows who was added.
+- **Upload** page (everyone): drop several screenshots at once. Each is saved, then read in the background: PaddleOCR, on the app's own CPU, turns it into text, and Nemotron picks the people out of that text (the image itself is never sent). A name that isn't in the text is refused as made up; the page updates itself and shows who was added.
 - One screenshot can contain several people (e.g. search results): one **New** contact each.
 - **LLM down?** The upload is still saved, shows "The screenshot reader is offline. It will retry automatically", and is retried every 5 minutes (and on backend start). If the LLM answers with nonsense 3 times, or finds nobody, the upload is marked as not readable. An answer that lists the same person twice, or stock names like "John Doe", counts as nonsense: the model didn't really see the image and made people up.
 - **Screenshots** page (officer/admin): every upload with its people; **Add a person by hand** works for any upload (and stops automatic reading of it). **My screenshots** (uploaders): only their own uploads and the current status of each person.

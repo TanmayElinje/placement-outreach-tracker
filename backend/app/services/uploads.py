@@ -125,7 +125,7 @@ def process(db: Session, upload: Upload) -> bool:
     try:
         people, unclear = extraction.extract(file_path(upload).read_bytes())
     except extraction.LLMUnavailable as e:
-        log.warning("Ollama unavailable, upload %s stays pending: %s", upload.id, e)
+        log.warning("Reader unavailable, upload %s stays pending: %s", upload.id, e)
         upload.error = "The screenshot reader is offline. It will retry automatically."
         db.commit()
         return False

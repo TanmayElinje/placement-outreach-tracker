@@ -1,9 +1,11 @@
 x-app-env: &app-env
   DATABASE_URL: postgresql+psycopg://tracker:${POSTGRES_PASSWORD}@db:5432/tracker
   UPLOAD_DIR: /data/screenshots
-  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:?set OLLAMA_BASE_URL in .env}
-  OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5vl:7b}
-  OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-120}
+  READER_URL: ${READER_URL:?set READER_URL in .env}
+  READER_MODEL: ${READER_MODEL:-nemotron-batch}
+  READER_API_KEY: ${READER_API_KEY:-}
+  READER_TIMEOUT: ${READER_TIMEOUT:-120}
+  OCR_MODEL: ${OCR_MODEL:-PP-OCRv6_medium}
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_PORT: ${SMTP_PORT:-587}
   SMTP_USER: ${SMTP_USER:-}
@@ -32,7 +34,7 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       ADMIN_NAME: ${ADMIN_NAME:-Admin}
-    volumes: [screenshots:/data/screenshots]
+    volumes: [screenshots:/data/screenshots, "ocrmodel:/root/.paddlex"]
     depends_on:
       db: { condition: service_healthy }
     restart: unless-stopped
@@ -46,3 +48,4 @@ services:
 volumes:
   pgdata:
   screenshots:
+  ocrmodel:
